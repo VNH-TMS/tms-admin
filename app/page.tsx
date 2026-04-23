@@ -15,7 +15,7 @@ export default function AdminDashboard() {
         <p className={styles.subtitle}>Hello World demo for tms-admin</p>
 
         <section className={styles.statusSection}>
-          <h2>Demo Status @@@@</h2>
+          <h2>Demo Status</h2>
           <div className={styles.statusBadge}>Ready for GitHub Actions</div>
         </section>
 
