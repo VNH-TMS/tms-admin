@@ -16,7 +16,8 @@ const features = [
   },
   {
     title: "Secure OAuth 2.0",
-    description: "Authentication is handled via Keycloak's OAuth 2.0 Authorization Code Flow with PKCE.",
+    description:
+      "Authentication is handled via Keycloak's OAuth 2.0 Authorization Code Flow with PKCE.",
   },
   {
     title: "Session management",
@@ -109,9 +110,7 @@ export default function Home() {
               }}
             >
               <Link href="/dashboard">
-                <button className={styles.primaryButton}>
-                  📊 Go to Dashboard
-                </button>
+                <button className={styles.primaryButton}>📊 Go to Dashboard</button>
               </Link>
               <button
                 onClick={async () => {

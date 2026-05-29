@@ -1,7 +1,7 @@
-'use client';
+"use client";
 
-import React from 'react';
-import styles from './DeleteConfirmDialog.module.css';
+import React from "react";
+import styles from "./DeleteConfirmDialog.module.css";
 
 interface DeleteConfirmDialogProps {
   isOpen: boolean;
@@ -25,7 +25,7 @@ export default function DeleteConfirmDialog({
       setError(null);
       await onConfirm();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to delete user');
+      setError(err instanceof Error ? err.message : "Failed to delete user");
     } finally {
       setLoading(false);
     }
@@ -57,7 +57,7 @@ export default function DeleteConfirmDialog({
             Cancel
           </button>
           <button onClick={handleConfirm} className={styles.deleteBtn} disabled={loading}>
-            {loading ? 'Deleting...' : 'Delete User'}
+            {loading ? "Deleting..." : "Delete User"}
           </button>
         </div>
       </div>

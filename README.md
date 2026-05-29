@@ -66,14 +66,14 @@ docker run -p 3000:3000 \
 
 ## Environment Variables
 
-| Variable | Default | Purpose |
-|----------|---------|---------|
-| `NEXT_PUBLIC_GATEWAY_URL` | `http://localhost:3001` | TMS Gateway URL |
-| `NEXT_PUBLIC_KEYCLOAK_URL` | `http://localhost:8081/auth` | Keycloak Auth URL |
-| `NEXT_PUBLIC_KEYCLOAK_REALM` | `tms` | Keycloak Realm |
-| `NEXT_PUBLIC_KEYCLOAK_CLIENT_ID` | `tms-admin` | Keycloak Client ID |
-| `NEXT_PUBLIC_API_URL` | `http://localhost:3001/api` | API Base URL |
-| `NODE_ENV` | `development` | Environment |
+| Variable                         | Default                      | Purpose            |
+| -------------------------------- | ---------------------------- | ------------------ |
+| `NEXT_PUBLIC_GATEWAY_URL`        | `http://localhost:3001`      | TMS Gateway URL    |
+| `NEXT_PUBLIC_KEYCLOAK_URL`       | `http://localhost:8081/auth` | Keycloak Auth URL  |
+| `NEXT_PUBLIC_KEYCLOAK_REALM`     | `tms`                        | Keycloak Realm     |
+| `NEXT_PUBLIC_KEYCLOAK_CLIENT_ID` | `tms-admin`                  | Keycloak Client ID |
+| `NEXT_PUBLIC_API_URL`            | `http://localhost:3001/api`  | API Base URL       |
+| `NODE_ENV`                       | `development`                | Environment        |
 
 ## Technologies
 
@@ -107,6 +107,7 @@ docker run -p 3000:3000 \
 ## CI/CD
 
 GitHub Actions workflow automatically:
+
 - Lints code on push
 - Type checks TypeScript
 - Builds Next.js app
@@ -114,6 +115,7 @@ GitHub Actions workflow automatically:
 - Pushes to Docker Hub
 
 Image tags:
+
 - `develop` - from develop branch
 - `latest` - from main branch
 - `<commit-sha>` - specific commit

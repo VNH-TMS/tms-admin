@@ -8,7 +8,7 @@ export interface User {
   keycloak_id: string;
   email: string;
   full_name: string;
-  keycloak_role: 'tms-admin' | 'tms-user' | 'tms-operator';
+  keycloak_role: "tms-admin" | "tms-user" | "tms-operator";
   avatar_url?: string;
   bio?: string;
   phone?: string;
@@ -29,15 +29,12 @@ export interface UserListResponse {
  * Fetch list of users with pagination from Keycloak
  */
 export async function fetchUsers(page: number = 1, limit: number = 20): Promise<UserListResponse> {
-  const response = await fetch(
-    `/api/users?page=${page}&limit=${limit}`,
-    {
-      method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-    }
-  );
+  const response = await fetch(`/api/users?page=${page}&limit=${limit}`, {
+    method: "GET",
+    headers: {
+      "Content-Type": "application/json",
+    },
+  });
 
   if (!response.ok) {
     const error = await response.json().catch(() => ({}));
@@ -51,15 +48,12 @@ export async function fetchUsers(page: number = 1, limit: number = 20): Promise<
  * Fetch single user by ID
  */
 export async function fetchUserById(userId: string): Promise<User> {
-  const response = await fetch(
-    `/api/users?id=${userId}`,
-    {
-      method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-    }
-  );
+  const response = await fetch(`/api/users?id=${userId}`, {
+    method: "GET",
+    headers: {
+      "Content-Type": "application/json",
+    },
+  });
 
   if (!response.ok) {
     const error = await response.json().catch(() => ({}));
@@ -73,13 +67,17 @@ export async function fetchUserById(userId: string): Promise<User> {
 /**
  * Search users by email or name
  */
-export async function searchUsers(query: string, page: number = 1, limit: number = 20): Promise<UserListResponse> {
+export async function searchUsers(
+  query: string,
+  page: number = 1,
+  limit: number = 20
+): Promise<UserListResponse> {
   const response = await fetch(
     `/api/users?search=${encodeURIComponent(query)}&page=${page}&limit=${limit}`,
     {
-      method: 'GET',
+      method: "GET",
       headers: {
-        'Content-Type': 'application/json',
+        "Content-Type": "application/json",
       },
     }
   );
@@ -104,10 +102,10 @@ export async function updateUser(
     enabled?: boolean;
   }
 ): Promise<User> {
-  const response = await fetch('/api/users', {
-    method: 'PUT',
+  const response = await fetch("/api/users", {
+    method: "PUT",
     headers: {
-      'Content-Type': 'application/json',
+      "Content-Type": "application/json",
     },
     body: JSON.stringify({
       userId,
@@ -129,9 +127,9 @@ export async function updateUser(
  */
 export async function deleteUser(userId: string): Promise<void> {
   const response = await fetch(`/api/users?id=${userId}`, {
-    method: 'DELETE',
+    method: "DELETE",
     headers: {
-      'Content-Type': 'application/json',
+      "Content-Type": "application/json",
     },
   });
 

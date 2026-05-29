@@ -1,5 +1,5 @@
 import { NextResponse, NextRequest } from "next/server";
-import { getSessionCookiePrefix } from "../../../../lib/keycloak";
+import { getSessionCookiePrefix, hasRequiredAdminRole } from "../../../../lib/keycloak";
 
 /**
  * API endpoint to check if admin is authenticated
@@ -10,7 +10,13 @@ export async function GET(request: NextRequest) {
   const accessTokenCookie = request.cookies.get(`${cookiePrefix}access_token`);
   const idTokenCookie = request.cookies.get(`${cookiePrefix}id_token`);
 
-  const isAuthenticated = !!(accessTokenCookie && idTokenCookie);
+  const roleToken = accessTokenCookie?.value || idTokenCookie?.value || "";
+  const isAuthenticated = !!(
+    accessTokenCookie &&
+    idTokenCookie &&
+    roleToken &&
+    hasRequiredAdminRole(roleToken)
+  );
 
   return NextResponse.json({
     isAuthenticated,

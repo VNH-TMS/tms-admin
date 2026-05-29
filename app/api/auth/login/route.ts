@@ -1,5 +1,9 @@
 import { NextResponse } from "next/server";
-import { getSessionCookiePrefix, loginWithPassword } from "../../../../lib/keycloak";
+import {
+  getSessionCookiePrefix,
+  loginWithPassword,
+  hasRequiredAdminRole,
+} from "../../../../lib/keycloak";
 
 type LoginBody = {
   username?: string;
@@ -46,6 +50,11 @@ export async function POST(request: Request) {
   const expiresIn = typeof tokens.expires_in === "number" ? tokens.expires_in : undefined;
   const refreshExpiresIn =
     typeof tokens.refresh_expires_in === "number" ? tokens.refresh_expires_in : undefined;
+
+  const roleToken = accessToken || idToken;
+  if (!roleToken || !hasRequiredAdminRole(roleToken)) {
+    return NextResponse.json({ message: "Account does not have admin access." }, { status: 403 });
+  }
 
   if (accessToken) {
     response.cookies.set(`${cookiePrefix}access_token`, accessToken, {

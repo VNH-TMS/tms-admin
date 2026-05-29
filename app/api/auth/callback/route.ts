@@ -1,5 +1,9 @@
 import { NextResponse, NextRequest } from "next/server";
-import { getSessionCookiePrefix, exchangeCodeForTokens } from "../../../../lib/keycloak";
+import {
+  getSessionCookiePrefix,
+  exchangeCodeForTokens,
+  hasRequiredAdminRole,
+} from "../../../../lib/keycloak";
 
 /**
  * Callback handler after admin authenticates with Keycloak
@@ -21,11 +25,15 @@ export async function GET(request: NextRequest) {
   }
 
   if (!code) {
-    return NextResponse.redirect(new URL("/?error=No%20authorization%20code%20received", origin).toString());
+    return NextResponse.redirect(
+      new URL("/?error=No%20authorization%20code%20received", origin).toString()
+    );
   }
 
   if (!codeVerifier) {
-    return NextResponse.redirect(new URL("/?error=Missing%20PKCE%20code%20verifier", origin).toString());
+    return NextResponse.redirect(
+      new URL("/?error=Missing%20PKCE%20code%20verifier", origin).toString()
+    );
   }
 
   // Exchange code for tokens with PKCE
@@ -50,6 +58,15 @@ export async function GET(request: NextRequest) {
   const expiresIn = typeof tokens.expires_in === "number" ? tokens.expires_in : undefined;
   const refreshExpiresIn =
     typeof tokens.refresh_expires_in === "number" ? tokens.refresh_expires_in : undefined;
+
+  const roleToken = accessToken || idToken;
+  if (!roleToken || !hasRequiredAdminRole(roleToken)) {
+    const denied = NextResponse.redirect(
+      new URL("/?error=Account%20does%20not%20have%20admin%20access", origin)
+    );
+    denied.cookies.delete("pkce_code_verifier");
+    return denied;
+  }
 
   if (accessToken) {
     response.cookies.set(`${cookiePrefix}access_token`, accessToken, {

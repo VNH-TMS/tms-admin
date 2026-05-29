@@ -2,6 +2,7 @@ const KEYCLOAK_URL = process.env.NEXT_PUBLIC_KEYCLOAK_URL || "https://auth.cloun
 const KEYCLOAK_REALM = process.env.NEXT_PUBLIC_KEYCLOAK_REALM || "tms";
 const KEYCLOAK_CLIENT_ID = process.env.NEXT_PUBLIC_KEYCLOAK_CLIENT_ID || "tms-admin";
 const KEYCLOAK_CLIENT_SECRET = process.env.KEYCLOAK_CLIENT_SECRET || "";
+const KEYCLOAK_ADMIN_ROLES = process.env.KEYCLOAK_ADMIN_ROLES || "";
 
 type TokenExchangeResult = {
   ok: boolean;
@@ -29,7 +30,7 @@ export function getSessionCookiePrefix(): string {
 export async function exchangeCodeForTokens(
   code: string,
   redirectUri: string,
-  codeVerifier?: string,
+  codeVerifier?: string
 ): Promise<TokenExchangeResult> {
   try {
     const tokenEndpoint = `${KEYCLOAK_URL}/realms/${KEYCLOAK_REALM}/protocol/openid-connect/token`;
@@ -57,7 +58,9 @@ export async function exchangeCodeForTokens(
     });
 
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ error_description: "Token exchange failed" }));
+      const error = await response
+        .json()
+        .catch(() => ({ error_description: "Token exchange failed" }));
       return {
         ok: false,
         message: error.error_description || error.error || "Token exchange failed",
@@ -121,7 +124,9 @@ export async function loginWithPassword(params: {
     });
 
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ error_description: "Authentication failed" }));
+      const error = await response
+        .json()
+        .catch(() => ({ error_description: "Authentication failed" }));
       return {
         ok: false,
         message: error.error_description || error.error || "Authentication failed",
@@ -168,4 +173,45 @@ export async function registerKeycloakUser(_params: {
     message: "Registration is not available in the admin application",
     status: 403,
   };
+}
+
+type JwtPayload = {
+  realm_access?: {
+    roles?: string[];
+  };
+  resource_access?: Record<string, { roles?: string[] }>;
+};
+
+function parseJwtPayload(token: string): JwtPayload | null {
+  try {
+    const [, payload] = token.split(".");
+    if (!payload) return null;
+
+    const normalized = payload.replace(/-/g, "+").replace(/_/g, "/");
+    const padded = normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "=");
+    const json = Buffer.from(padded, "base64").toString("utf8");
+    return JSON.parse(json) as JwtPayload;
+  } catch {
+    return null;
+  }
+}
+
+export function hasRequiredAdminRole(token: string): boolean {
+  const requiredRoles = KEYCLOAK_ADMIN_ROLES.split(",")
+    .map((role) => role.trim())
+    .filter(Boolean);
+  if (requiredRoles.length === 0) return true;
+
+  const payload = parseJwtPayload(token);
+  if (!payload) return false;
+
+  const realmRoles = Array.isArray(payload.realm_access?.roles)
+    ? (payload.realm_access?.roles ?? [])
+    : [];
+  const clientRoles = Array.isArray(payload.resource_access?.[KEYCLOAK_CLIENT_ID]?.roles)
+    ? (payload.resource_access?.[KEYCLOAK_CLIENT_ID]?.roles ?? [])
+    : [];
+
+  const roles = new Set<string>([...realmRoles, ...clientRoles]);
+  return requiredRoles.some((role) => roles.has(role));
 }

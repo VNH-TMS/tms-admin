@@ -9,6 +9,6 @@ export async function POST(_request: Request) {
     {
       message: "User registration is not available in the admin application.",
     },
-    { status: 403 },
+    { status: 403 }
   );
 }

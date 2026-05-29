@@ -1,21 +1,24 @@
-'use client';
+"use client";
 
-import { useEffect, useState } from 'react';
-import { User } from '@/lib/services/userService';
-import styles from './UserEditModal.module.css';
+import { useEffect, useState } from "react";
+import { User } from "@/lib/services/userService";
+import styles from "./UserEditModal.module.css";
 
 interface UserEditModalProps {
   user: User | null;
   isOpen: boolean;
   onClose: () => void;
-  onSave: (userId: string, data: { firstName?: string; lastName?: string; email?: string; enabled?: boolean }) => Promise<void>;
+  onSave: (
+    userId: string,
+    data: { firstName?: string; lastName?: string; email?: string; enabled?: boolean }
+  ) => Promise<void>;
 }
 
 export default function UserEditModal({ user, isOpen, onClose, onSave }: UserEditModalProps) {
   const [formData, setFormData] = useState({
-    firstName: '',
-    lastName: '',
-    email: '',
+    firstName: "",
+    lastName: "",
+    email: "",
     enabled: true,
   });
   const [loading, setLoading] = useState(false);
@@ -24,10 +27,10 @@ export default function UserEditModal({ user, isOpen, onClose, onSave }: UserEdi
   // Update form when user changes or modal opens
   useEffect(() => {
     if (user && isOpen) {
-      const nameParts = user.full_name.split(' ');
-      const firstName = nameParts[0] || '';
-      const lastName = nameParts.slice(1).join(' ') || '';
-      
+      const nameParts = user.full_name.split(" ");
+      const firstName = nameParts[0] || "";
+      const lastName = nameParts.slice(1).join(" ") || "";
+
       setFormData({
         firstName,
         lastName,
@@ -40,7 +43,7 @@ export default function UserEditModal({ user, isOpen, onClose, onSave }: UserEdi
 
   // Reset form when closing
   const handleClose = () => {
-    setFormData({ firstName: '', lastName: '', email: '', enabled: true });
+    setFormData({ firstName: "", lastName: "", email: "", enabled: true });
     setError(null);
     onClose();
   };
@@ -49,7 +52,7 @@ export default function UserEditModal({ user, isOpen, onClose, onSave }: UserEdi
     const { name, value, type } = e.target;
     setFormData((prev) => ({
       ...prev,
-      [name]: type === 'checkbox' ? (e.target as HTMLInputElement).checked : value,
+      [name]: type === "checkbox" ? (e.target as HTMLInputElement).checked : value,
     }));
   };
 
@@ -68,7 +71,7 @@ export default function UserEditModal({ user, isOpen, onClose, onSave }: UserEdi
       });
       handleClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to save user');
+      setError(err instanceof Error ? err.message : "Failed to save user");
     } finally {
       setLoading(false);
     }
@@ -146,11 +149,16 @@ export default function UserEditModal({ user, isOpen, onClose, onSave }: UserEdi
           </div>
 
           <div className={styles.actions}>
-            <button type="button" onClick={handleClose} className={styles.cancelBtn} disabled={loading}>
+            <button
+              type="button"
+              onClick={handleClose}
+              className={styles.cancelBtn}
+              disabled={loading}
+            >
               Cancel
             </button>
             <button type="submit" className={styles.saveBtn} disabled={loading}>
-              {loading ? 'Saving...' : 'Save Changes'}
+              {loading ? "Saving..." : "Save Changes"}
             </button>
           </div>
         </form>

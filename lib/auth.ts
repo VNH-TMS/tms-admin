@@ -29,11 +29,10 @@ export function getAccessToken(): string | null {
  * Logout: clear auth cookies
  */
 export async function logout(): Promise<void> {
-  // Clear admin cookies by setting maxAge to 0
-  document.cookie = "tms_admin_access_token=; max-age=0; path=/";
-  document.cookie = "tms_admin_refresh_token=; max-age=0; path=/";
-  document.cookie = "tms_admin_id_token=; max-age=0; path=/";
-
-  // Redirect to home
-  window.location.href = "/";
+  try {
+    await fetch("/api/auth/logout", { method: "POST" });
+  } finally {
+    // Redirect to home regardless of API result
+    window.location.href = "/";
+  }
 }

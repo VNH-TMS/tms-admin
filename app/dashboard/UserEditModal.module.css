@@ -109,8 +109,8 @@
   font-size: 14px;
 }
 
-.formGroup input[type='text'],
-.formGroup input[type='email'] {
+.formGroup input[type="text"],
+.formGroup input[type="email"] {
   padding: 10px 12px;
   border: 1px solid #ddd;
   border-radius: 6px;
@@ -118,8 +118,8 @@
   transition: border-color 0.2s;
 }
 
-.formGroup input[type='text']:focus,
-.formGroup input[type='email']:focus {
+.formGroup input[type="text"]:focus,
+.formGroup input[type="email"]:focus {
   outline: none;
   border-color: #0066cc;
   box-shadow: 0 0 0 3px rgba(0, 102, 204, 0.1);
@@ -134,7 +134,7 @@
   padding: 8px 0;
 }
 
-.checkboxLabel input[type='checkbox'] {
+.checkboxLabel input[type="checkbox"] {
   cursor: pointer;
   width: 18px;
   height: 18px;
