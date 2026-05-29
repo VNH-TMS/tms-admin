@@ -16,9 +16,21 @@ export async function GET(request: NextRequest) {
   const codeVerifier = request.cookies.get("pkce_code_verifier")?.value;
   const baseUrl = (process.env.APP_BASE_URL || process.env.NEXT_PUBLIC_APP_URL || request.nextUrl.origin).replace(/\/$/, "");
 
+  console.log("[Admin Callback] Incoming auth response", {
+    origin: request.nextUrl.origin,
+    baseUrl,
+    hasCode: !!code,
+    hasError: !!error,
+    hasCodeVerifier: !!codeVerifier,
+  });
+
   // Check for errors from Keycloak
   if (error) {
     const errorDescription = searchParams.get("error_description") || "Authentication failed";
+    console.error("[Admin Callback] Keycloak error", {
+      error,
+      errorDescription,
+    });
     return NextResponse.redirect(
       new URL(`/?error=${encodeURIComponent(errorDescription)}`, baseUrl).toString()
     );
@@ -40,6 +52,10 @@ export async function GET(request: NextRequest) {
   const result = await exchangeCodeForTokens(code, `${baseUrl}/api/auth/callback`, codeVerifier);
 
   if (!result.ok) {
+    console.error("[Admin Callback] Token exchange failed", {
+      message: result.message,
+      baseUrl,
+    });
     return NextResponse.redirect(
       new URL(`/?error=${encodeURIComponent(result.message)}`, baseUrl).toString()
     );
