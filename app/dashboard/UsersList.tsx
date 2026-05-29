@@ -181,6 +181,7 @@ export default function UsersList() {
                     <button
                       className={styles.actionBtn}
                       onClick={() => handleEditUser(user)}
+                      disabled={actionLoading}
                       title="Edit user"
                       aria-label="Edit user"
                     >
@@ -199,6 +200,7 @@ export default function UsersList() {
                     <button
                       className={`${styles.actionBtn} ${styles.deleteBtn}`}
                       onClick={() => handleDeleteUser(user)}
+                      disabled={actionLoading}
                       title="Delete user"
                       aria-label="Delete user"
                     >
