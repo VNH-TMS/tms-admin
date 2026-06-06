@@ -2,7 +2,7 @@ const KEYCLOAK_URL = process.env.NEXT_PUBLIC_KEYCLOAK_URL || "https://auth.cloun
 const KEYCLOAK_REALM = process.env.NEXT_PUBLIC_KEYCLOAK_REALM || "tms";
 const KEYCLOAK_CLIENT_ID = process.env.NEXT_PUBLIC_KEYCLOAK_CLIENT_ID || "tms-admin";
 const KEYCLOAK_CLIENT_SECRET = process.env.KEYCLOAK_CLIENT_SECRET || "";
-const REQUIRED_ADMIN_ROLES = ["tms-admin"];
+const KEYCLOAK_ADMIN_ROLES = process.env.KEYCLOAK_ADMIN_ROLES || "tms-admin";
 
 type TokenExchangeResult = {
   ok: boolean;
@@ -199,6 +199,14 @@ function parseJwtPayload(token: string): JwtPayload | null {
 export { parseJwtPayload };
 
 export function hasRequiredAdminRole(token: string): boolean {
+  const requiredRoles = KEYCLOAK_ADMIN_ROLES.split(",")
+    .map((role) => role.trim())
+    .filter(Boolean);
+
+  if (requiredRoles.length === 0) {
+    return false;
+  }
+
   const payload = parseJwtPayload(token);
   if (!payload) return false;
 
@@ -210,5 +218,5 @@ export function hasRequiredAdminRole(token: string): boolean {
     : [];
 
   const roles = new Set<string>([...realmRoles, ...clientRoles]);
-  return REQUIRED_ADMIN_ROLES.some((role) => roles.has(role));
+  return requiredRoles.some((role) => roles.has(role));
 }
