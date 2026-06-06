@@ -196,6 +196,8 @@ function parseJwtPayload(token: string): JwtPayload | null {
   }
 }
 
+export { parseJwtPayload };
+
 export function hasRequiredAdminRole(token: string): boolean {
   const requiredRoles = KEYCLOAK_ADMIN_ROLES.split(",")
     .map((role) => role.trim())

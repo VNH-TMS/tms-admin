@@ -55,6 +55,12 @@ export default function Home() {
         const response = await fetch("/api/auth/status");
         const data = await response.json();
         setIsAuthed(data.isAuthenticated);
+        
+        // If authenticated, go straight to the dashboard (auto-redirect)
+        if (data.isAuthenticated) {
+          window.location.href = "/dashboard";
+          return;
+        }
 
         // Check for error/success from callback
         const params = new URLSearchParams(window.location.search);

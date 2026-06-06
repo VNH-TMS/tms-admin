@@ -3,6 +3,7 @@ import {
   getSessionCookiePrefix,
   exchangeCodeForTokens,
   hasRequiredAdminRole,
+  parseJwtPayload,
 } from "../../../../lib/keycloak";
 
 /**
@@ -61,10 +62,8 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  // Create response with success message
-  const response = NextResponse.redirect(
-    new URL("/?success=Authentication%20successful", baseUrl)
-  );
+  // Create response that lands directly on the dashboard after a successful login
+  const response = NextResponse.redirect(new URL("/dashboard", baseUrl));
 
   // Set session cookies
   const tokens = result.tokens as Record<string, unknown>;
@@ -78,6 +77,14 @@ export async function GET(request: NextRequest) {
     typeof tokens.refresh_expires_in === "number" ? tokens.refresh_expires_in : undefined;
 
   const roleToken = accessToken || idToken;
+  // Debug: optionally log token payload (enable by setting DEBUG_AUTH=true in env)
+  if (process.env.DEBUG_AUTH === "true" && roleToken) {
+    const payload = parseJwtPayload(roleToken);
+    console.log("[Admin Callback] Parsed token payload for debug:", {
+      realm_access: payload?.realm_access?.roles ?? null,
+      resource_access: payload?.resource_access ?? null,
+    });
+  }
   if (!roleToken || !hasRequiredAdminRole(roleToken)) {
     const denied = NextResponse.redirect(
       new URL("/?error=Account%20does%20not%20have%20admin%20access", baseUrl)
