@@ -11,12 +11,7 @@ export async function GET(request: NextRequest) {
   const idTokenCookie = request.cookies.get(`${cookiePrefix}id_token`);
 
   const roleToken = accessTokenCookie?.value || idTokenCookie?.value || "";
-  const isAuthenticated = !!(
-    accessTokenCookie &&
-    idTokenCookie &&
-    roleToken &&
-    hasRequiredAdminRole(roleToken)
-  );
+  const isAuthenticated = !!(accessTokenCookie?.value && roleToken && hasRequiredAdminRole(roleToken));
 
   return NextResponse.json({
     isAuthenticated,

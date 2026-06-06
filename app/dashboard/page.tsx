@@ -16,7 +16,7 @@ export default function DashboardPage() {
   const accessToken = cookieStore.get(`${cookiePrefix}access_token`)?.value;
   const idToken = cookieStore.get(`${cookiePrefix}id_token`)?.value;
   const roleToken = accessToken || idToken || "";
-  const isAuthorized = !!(accessToken && idToken && roleToken && hasRequiredAdminRole(roleToken));
+  const isAuthorized = !!(accessToken && roleToken && hasRequiredAdminRole(roleToken));
 
   if (!isAuthorized) {
     redirect("/?error=Account%20does%20not%20have%20admin%20access");

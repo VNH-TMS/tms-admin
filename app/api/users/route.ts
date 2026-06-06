@@ -32,7 +32,7 @@ function requireAdmin(request: NextRequest): NextResponse | null {
   const idToken = request.cookies.get(`${cookiePrefix}id_token`)?.value;
   const roleToken = accessToken || idToken || "";
 
-  if (!accessToken || !idToken || !roleToken) {
+  if (!accessToken || !roleToken) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
