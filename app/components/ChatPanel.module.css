@@ -1,0 +1,465 @@
+.container {
+  position: relative;
+  z-index: 200;
+  flex-shrink: 0;
+}
+
+.containerOpen {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(680px, 48vw);
+}
+
+.fullPage {
+  position: fixed;
+  inset: 0;
+  width: auto;
+  z-index: 300;
+  pointer-events: auto;
+}
+
+.toggle {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid rgba(128, 161, 193, 0.2);
+  border-radius: 8px;
+  color: #80a1c1;
+  background: linear-gradient(135deg, rgba(128, 161, 193, 0.1), rgba(250, 212, 192, 0.08));
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.toggle svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.containerOpen .toggle {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 2;
+  width: 32px;
+  height: 32px;
+  border: 1px solid rgb(255 255 255 / 30%);
+  background: rgb(255 255 255 / 14%);
+  color: #fff;
+}
+
+/* Hide the chat icon SVG when panel is open, only show X text */
+.containerOpen .toggle svg {
+  display: none;
+}
+
+.toggle:hover {
+  color: #80a1c1;
+  background: linear-gradient(135deg, rgba(128, 161, 193, 0.15), rgba(250, 212, 192, 0.12));
+  border-color: rgba(128, 161, 193, 0.3);
+  transform: translateY(-1px);
+}
+
+.toggleBadge {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #fff;
+  background: #ef4444;
+  line-height: 1;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+  pointer-events: none;
+}
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  border: 0;
+  background: rgb(15 23 42 / 20%);
+  cursor: default;
+  pointer-events: auto;
+}
+
+.panel {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-left: 1px solid #e5e7eb;
+  background: #fff;
+  box-shadow: -12px 0 30px rgb(15 23 42 / 12%);
+  pointer-events: auto;
+}
+
+.fullPage .panel {
+  position: fixed;
+  inset: 0;
+  border: 0;
+  box-shadow: none;
+}
+
+.panelHeader,
+.conversationHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.panelHeader {
+  flex-shrink: 0;
+  padding: 14px 18px;
+  color: #111827;
+  background: linear-gradient(135deg, #fad4c0, #80a1c1);
+}
+
+.panelHeader p,
+.conversationHeader span,
+.room span,
+.message time,
+.messageOwn time {
+  margin: 0;
+  font-size: 12px;
+}
+
+.panelHeader button {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 28px;
+  cursor: pointer;
+}
+
+.content {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+}
+
+.roomList {
+  overflow-y: auto;
+  border-right: 1px solid #e5e7eb;
+  background: #faf9f8;
+}
+
+.room,
+.roomActive {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  border: 0;
+  border-bottom: 1px solid #e5e7eb;
+  padding: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.room { background: transparent; }
+
+.roomActive {
+  background: linear-gradient(135deg, rgba(250, 212, 192, 0.3), rgba(128, 161, 193, 0.15));
+}
+
+.room strong, .roomActive strong,
+.room span, .roomActive span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.roomHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.roomHeader strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.roomBadge {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fff;
+  background: #80a1c1;
+  line-height: 1;
+}
+
+.conversation {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.conversationHeader {
+  flex-shrink: 0;
+  padding: 12px 14px;
+  border-bottom: 1px solid #e5e7eb;
+  background: #fff;
+}
+
+.conversationHeader strong { font-size: 14px; }
+.conversationHeader span { color: #6b7280; }
+
+.backButton {
+  display: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #374151;
+  font-size: 20px;
+  cursor: pointer;
+  border-radius: 6px;
+  margin-right: 8px;
+}
+
+.backButton:hover { background: #f3f4f6; }
+
+.messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px;
+}
+
+.messageRow {
+  display: flex;
+  justify-content: flex-start;
+  margin-bottom: 10px;
+}
+
+.messageRowOwn {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 10px;
+}
+
+.message, .messageOwn {
+  max-width: 72%;
+  border-radius: 14px;
+  padding: 10px 14px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.message {
+  background: #f3f4f6;
+  color: #111827;
+}
+
+.messageOwn {
+  background: linear-gradient(135deg, #80a1c1, #6b8fb5);
+  color: #fff;
+}
+
+.senderName {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  margin-bottom: 2px;
+}
+
+.message .senderName { color: #80a1c1; }
+.messageOwn .senderName { color: rgb(255 255 255 / 82%); }
+
+.message p, .messageOwn p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.message time, .messageOwn time {
+  display: block;
+  margin-top: 4px;
+  opacity: 0.75;
+}
+
+.seenLabel {
+  display: block;
+  text-align: right;
+  font-size: 11px;
+  color: #6b8fb5;
+  margin-top: 2px;
+  padding-right: 4px;
+  font-style: italic;
+}
+
+.composer {
+  flex-shrink: 0;
+  display: flex;
+  gap: 8px;
+  border-top: 1px solid #e5e7eb;
+  padding: 12px;
+  background: #fff;
+}
+
+.composer input {
+  min-width: 0;
+  flex: 1;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 14px;
+  outline: none;
+  transition: border-color 0.2s;
+}
+
+.composer input:focus { border-color: #80a1c1; }
+
+.composer button {
+  border: 0;
+  border-radius: 8px;
+  padding: 0 14px;
+  color: #fff;
+  background: linear-gradient(135deg, #80a1c1, #6b8fb5);
+  font-weight: 700;
+  font-size: 14px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.composer button:hover:not(:disabled) {
+  background: linear-gradient(135deg, #6b8fb5, #5a7ea4);
+}
+
+.composer button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.empty, .error, .typing {
+  padding: 12px;
+  color: #6b7280;
+  font-size: 13px;
+  text-align: center;
+}
+
+.error {
+  margin: 0;
+  color: #b91c1c;
+  background: #fef2f2;
+}
+
+.typing {
+  margin: 0;
+  font-style: italic;
+}
+
+.online, .offline {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.online { background: #22c55e; }
+.offline { background: #f59e0b; }
+
+@media (max-width: 1024px) {
+  .container:not(.fullPage) {
+    position: relative;
+    right: auto;
+    bottom: auto;
+    width: 40px;
+    height: 40px;
+    pointer-events: auto;
+  }
+
+  .container:not(.fullPage) .toggle {
+    position: relative;
+    right: auto;
+    bottom: auto;
+    width: 40px;
+    height: 40px;
+  }
+}
+
+@media (max-width: 640px) {
+  .fullPage .panelHeader {
+    padding: max(14px, env(safe-area-inset-top)) 16px 14px;
+  }
+
+  .fullPage .content {
+    display: block;
+    position: relative;
+  }
+
+  .fullPage .roomList,
+  .fullPage .conversation {
+    position: absolute;
+    inset: 0;
+    overflow-y: auto;
+  }
+
+  .fullPage .roomList { border-right: 0; }
+
+  .fullPage .room, .fullPage .roomActive { padding: 16px; }
+
+  .fullPage .conversation {
+    display: flex;
+    overflow: hidden;
+    background: #faf9f8;
+  }
+
+  .fullPage .mobileHidden { display: none; }
+
+  .backButton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .conversationHeader { padding: 10px 12px; }
+
+  .conversationHeader strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .messages { padding: 12px; }
+
+  .message, .messageOwn { max-width: 88%; }
+
+  .composer {
+    gap: 6px;
+    padding: 10px 12px max(10px, env(safe-area-inset-bottom));
+  }
+
+  .composer input { min-height: 42px; }
+  .composer button { min-height: 42px; padding: 0 14px; }
+}
+
