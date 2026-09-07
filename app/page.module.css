@@ -10,6 +10,7 @@
   gap: 1.5rem;
   padding: 1.5rem;
   background-color: #fff5e6;
+  overflow-x: hidden;
 }
 
 .ambientOne,
@@ -489,6 +490,21 @@
   .shell {
     padding: 1rem;
     gap: 1rem;
+  }
+
+  .ambientOne,
+  .ambientTwo {
+    width: 10rem;
+    height: 10rem;
+    opacity: 0.3;
+  }
+
+  .ambientOne {
+    left: -3rem;
+  }
+
+  .ambientTwo {
+    right: -2rem;
   }
 
   .heroPanel,
