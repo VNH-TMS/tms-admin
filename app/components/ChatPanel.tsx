@@ -27,9 +27,20 @@ function formatTime(value: string): string {
  * - 2 people: "Leader, A đã xem"
  * - 3+ people: "Leader, A và N người nữa đã xem"
  */
-function formatSeenLabel(readers: ReadReceiptUser[], senderId: string): string | null {
-  // Filter out the sender (don't show "sender đã xem" for own messages)
-  const otherReaders = readers.filter((r) => r.userId !== senderId);
+/**
+ * Format "đã xem" label based on who has read the message.
+ * Filters out:
+ *  - the message sender (they wrote it, no need to say "sender đã xem")
+ *  - the current viewer (I'm looking at the chat right now, obviously I've seen it)
+ */
+function formatSeenLabel(
+  readers: ReadReceiptUser[],
+  senderId: string,
+  currentUserId: string | null,
+): string | null {
+  const otherReaders = readers.filter(
+    (r) => r.userId !== senderId && r.userId !== currentUserId,
+  );
   if (otherReaders.length === 0) return null;
 
   const names = otherReaders.map((r) => r.userName);
@@ -40,7 +51,6 @@ function formatSeenLabel(readers: ReadReceiptUser[], senderId: string): string |
   if (names.length === 2) {
     return `${names[0]}, ${names[1]} đã xem`;
   }
-  // 3 or more: show first 2 names + "và N người nữa"
   const remaining = names.length - 2;
   return `${names[0]}, ${names[1]} và ${remaining} người nữa đã xem`;
 }
@@ -118,6 +128,7 @@ export function ChatPanel({
 
   const onMessagesRead = useCallback(
     (event: ChatMessagesReadEvent) => {
+      if (event.roomId !== selectedRoomId) return;
       // Update readBy on messages that were marked as read
       setMessages((current) =>
         current.map((msg) => {
@@ -129,7 +140,7 @@ export function ChatPanel({
         })
       );
     },
-    []
+    [selectedRoomId]
   );
 
   useEffect(() => {
@@ -411,31 +422,32 @@ export function ChatPanel({
                         const lastMessage = messages[messages.length - 1];
                         const lastSeenLabel =
                           lastMessage?.readBy
-                            ? formatSeenLabel(lastMessage.readBy, lastMessage.senderId)
+                            ? formatSeenLabel(lastMessage.readBy, lastMessage.senderId, currentUserId)
                             : null;
 
                         return messages.map((message, index) => {
                           const isOwnMessage = message.senderId === currentUserId;
                           const isLast = index === messages.length - 1;
                           return (
-                            <div
-                              key={message.id}
-                              className={isOwnMessage ? styles.messageRowOwn : styles.messageRow}
-                            >
-                              <article
-                                className={isOwnMessage ? styles.messageOwn : styles.message}
-                                aria-label={
-                                  isOwnMessage
-                                    ? "Tin nhắn của bạn"
-                                    : `Tin nhắn từ ${message.senderName || "thành viên"}`
-                                }
+                            <div key={message.id}>
+                              <div
+                                className={isOwnMessage ? styles.messageRowOwn : styles.messageRow}
                               >
-                                <strong className={styles.senderName}>
-                                  {isOwnMessage ? "Bạn" : message.senderName || "Thành viên"}
-                                </strong>
-                                <p>{message.content}</p>
-                                <time>{formatTime(message.createdAt)}</time>
-                              </article>
+                                <article
+                                  className={isOwnMessage ? styles.messageOwn : styles.message}
+                                  aria-label={
+                                    isOwnMessage
+                                      ? "Tin nhắn của bạn"
+                                      : `Tin nhắn từ ${message.senderName || "thành viên"}`
+                                  }
+                                >
+                                  <strong className={styles.senderName}>
+                                    {isOwnMessage ? "Bạn" : message.senderName || "Thành viên"}
+                                  </strong>
+                                  <p>{message.content}</p>
+                                  <time>{formatTime(message.createdAt)}</time>
+                                </article>
+                              </div>
                               {isLast && lastSeenLabel && (
                                 <span className={styles.seenLabel}>✓ {lastSeenLabel}</span>
                               )}
