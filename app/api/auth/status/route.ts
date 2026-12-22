@@ -1,17 +1,14 @@
 import { NextResponse, NextRequest } from "next/server";
-import { getSessionCookiePrefix, hasRequiredAdminRole } from "../../../../lib/keycloak";
+import { getSessionCookiePrefix, verifyAndCheckAdminRole } from "../../../../lib/keycloak";
 
 /**
  * API endpoint to check if admin is authenticated
- * Called by client to verify session status via httpOnly cookies
+ * Cryptographically verifies JWT signature & required admin role (AUTH-07)
  */
 export async function GET(request: NextRequest) {
   const cookiePrefix = getSessionCookiePrefix();
-  const accessTokenCookie = request.cookies.get(`${cookiePrefix}access_token`);
-  const idTokenCookie = request.cookies.get(`${cookiePrefix}id_token`);
-
-  const roleToken = accessTokenCookie?.value || idTokenCookie?.value || "";
-  const isAuthenticated = !!(accessTokenCookie?.value && roleToken && hasRequiredAdminRole(roleToken));
+  const accessToken = request.cookies.get(`${cookiePrefix}access_token`)?.value || "";
+  const isAuthenticated = accessToken ? await verifyAndCheckAdminRole(accessToken) : false;
 
   return NextResponse.json({
     isAuthenticated,

@@ -3,13 +3,14 @@
  * Backend endpoint to fetch users from Keycloak
  */
 
+
 import { NextRequest, NextResponse } from "next/server";
-import { getSessionCookiePrefix, hasRequiredAdminRole } from "../../../lib/keycloak";
+import { getSessionCookiePrefix, verifyAndCheckAdminRole } from "../../../lib/keycloak";
 
 const KEYCLOAK_URL = process.env.NEXT_PUBLIC_KEYCLOAK_URL || "https://auth.clound.io.vn/auth";
 const KEYCLOAK_REALM = process.env.NEXT_PUBLIC_KEYCLOAK_REALM || "tms";
-const KEYCLOAK_ADMIN_USERNAME = process.env.KEYCLOAK_ADMIN_USERNAME || "admin";
-const KEYCLOAK_ADMIN_PASSWORD = process.env.KEYCLOAK_ADMIN_PASSWORD || "admin";
+const KEYCLOAK_ADMIN_CLIENT_ID = process.env.KEYCLOAK_ADMIN_CLIENT_ID || process.env.NEXT_PUBLIC_KEYCLOAK_CLIENT_ID || "tms-admin";
+const KEYCLOAK_ADMIN_CLIENT_SECRET = process.env.KEYCLOAK_ADMIN_CLIENT_SECRET || process.env.KEYCLOAK_CLIENT_SECRET || "";
 
 interface KeycloakUser {
   id: string;
@@ -26,17 +27,16 @@ interface KeycloakUser {
   realmRoles?: string[];
 }
 
-function requireAdmin(request: NextRequest): NextResponse | null {
+async function requireAdmin(request: NextRequest): Promise<NextResponse | null> {
   const cookiePrefix = getSessionCookiePrefix();
   const accessToken = request.cookies.get(`${cookiePrefix}access_token`)?.value;
-  const idToken = request.cookies.get(`${cookiePrefix}id_token`)?.value;
-  const roleToken = accessToken || idToken || "";
 
-  if (!accessToken || !roleToken) {
+  if (!accessToken) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  if (!hasRequiredAdminRole(roleToken)) {
+  const isValidAdmin = await verifyAndCheckAdminRole(accessToken);
+  if (!isValidAdmin) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
@@ -44,23 +44,18 @@ function requireAdmin(request: NextRequest): NextResponse | null {
 }
 
 /**
- * Get admin access token from Keycloak
+ * Get admin access token from Keycloak via service-account client_credentials (AUTH-06)
  */
 async function getAdminAccessToken(): Promise<string> {
-  const tokenEndpoint = `${KEYCLOAK_URL}/realms/master/protocol/openid-connect/token`;
+  if (!KEYCLOAK_ADMIN_CLIENT_SECRET) {
+    throw new Error("KEYCLOAK_ADMIN_CLIENT_SECRET is required for Keycloak Admin API access");
+  }
 
-  const params = new URLSearchParams();
-  params.append("grant_type", "password");
-  params.append("client_id", "admin-cli");
-  params.append("username", KEYCLOAK_ADMIN_USERNAME);
-  params.append("password", KEYCLOAK_ADMIN_PASSWORD);
-
-  console.log("🔐 Requesting admin token from:", tokenEndpoint);
-  console.log("   Credentials:", {
-    grant_type: "password",
-    client_id: "admin-cli",
-    username: KEYCLOAK_ADMIN_USERNAME,
-    password: "***",
+  const tokenEndpoint = `${KEYCLOAK_URL}/realms/${KEYCLOAK_REALM}/protocol/openid-connect/token`;
+  const params = new URLSearchParams({
+    grant_type: "client_credentials",
+    client_id: KEYCLOAK_ADMIN_CLIENT_ID,
+    client_secret: KEYCLOAK_ADMIN_CLIENT_SECRET,
   });
 
   const response = await fetch(tokenEndpoint, {
@@ -71,25 +66,19 @@ async function getAdminAccessToken(): Promise<string> {
     body: params.toString(),
   });
 
-  const responseText = await response.text();
-  console.log("   Response status:", response.status);
-  console.log("   Response body:", responseText);
-
   if (!response.ok) {
-    try {
-      const errorData = JSON.parse(responseText);
-      throw new Error(`Keycloak token error: ${errorData.error} - ${errorData.error_description}`);
-    } catch (e) {
-      throw new Error(`Failed to get admin token: ${response.statusText} - ${responseText}`);
-    }
+    const errBody = await response.json().catch(() => ({}));
+    throw new Error(
+      `Keycloak token error (${response.status}): ${errBody.error || response.statusText}`
+    );
   }
 
-  const data = JSON.parse(responseText);
+  const data = await response.json();
   return data.access_token;
 }
 
 /**
- * Fetch users from Keycloak Admin API
+//  * Fetch users from Keycloak Admin API
  */
 async function getKeycloakUsers(
   page: number = 1,
@@ -166,7 +155,7 @@ function transformKeycloakUser(kcUser: KeycloakUser) {
 }
 
 export async function GET(request: NextRequest) {
-  const guard = requireAdmin(request);
+  const guard = await requireAdmin(request);
   if (guard) return guard;
 
   try {
@@ -196,7 +185,7 @@ export async function GET(request: NextRequest) {
  * Update user information
  */
 export async function PUT(request: NextRequest) {
-  const guard = requireAdmin(request);
+  const guard = await requireAdmin(request);
   if (guard) return guard;
 
   try {
@@ -263,7 +252,7 @@ export async function PUT(request: NextRequest) {
  * Delete user
  */
 export async function DELETE(request: NextRequest) {
-  const guard = requireAdmin(request);
+  const guard = await requireAdmin(request);
   if (guard) return guard;
 
   try {

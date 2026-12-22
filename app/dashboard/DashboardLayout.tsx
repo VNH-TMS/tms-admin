@@ -1,14 +1,46 @@
 "use client";
 
-import { ReactNode, useState } from "react";
+import { ReactNode, useEffect, useState } from "react";
+import { ChatPanel } from "@/app/components/ChatPanel";
 import styles from "./DashboardLayout.module.css";
 
 interface DashboardLayoutProps {
   children: ReactNode;
 }
 
+function getAdminUserName(): string {
+  const tokenNames = ["tms_admin_id_token", "tms_admin_access_token"];
+
+  for (const name of tokenNames) {
+    const tokenCookie = document.cookie
+      .split("; ")
+      .find((cookie) => cookie.startsWith(`${name}=`));
+    if (!tokenCookie) continue;
+
+    try {
+      const token = tokenCookie.split("=").slice(1).join("=");
+      const parts = token.split(".");
+      if (parts.length >= 2 && parts[1]) {
+        const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+        const payload = JSON.parse(atob(base64));
+        const userName = payload.preferred_username || payload.name || payload.given_name;
+        if (userName) return userName;
+      }
+    } catch {
+      // ignore parse errors
+    }
+  }
+
+  return "Admin";
+}
+
 export default function DashboardLayout({ children }: DashboardLayoutProps) {
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [userName, setUserName] = useState("Admin");
+
+  useEffect(() => {
+    setUserName(getAdminUserName());
+  }, []);
 
   const handleLogout = async () => {
     try {
@@ -34,6 +66,12 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
             <div className={styles.logo}>TMS</div>
             <h1>Admin Dashboard</h1>
           </div>
+
+          {/* Realtime actions */}
+          <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: "12px" }}>
+            <ChatPanel userName={userName} />
+          </div>
+
           <button
             onClick={handleLogout}
             disabled={isLoggingOut}

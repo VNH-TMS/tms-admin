@@ -1,8 +1,21 @@
+import { createRemoteJWKSet, jwtVerify } from "jose";
+
 const KEYCLOAK_URL = process.env.NEXT_PUBLIC_KEYCLOAK_URL || "https://auth.clound.io.vn/auth";
 const KEYCLOAK_REALM = process.env.NEXT_PUBLIC_KEYCLOAK_REALM || "tms";
 const KEYCLOAK_CLIENT_ID = process.env.NEXT_PUBLIC_KEYCLOAK_CLIENT_ID || "tms-admin";
 const KEYCLOAK_CLIENT_SECRET = process.env.KEYCLOAK_CLIENT_SECRET || "";
 const KEYCLOAK_ADMIN_ROLES = process.env.KEYCLOAK_ADMIN_ROLES || "tms-admin";
+
+let jwksCache: ReturnType<typeof createRemoteJWKSet> | null = null;
+function getKeycloakJwks() {
+  if (!jwksCache) {
+    const jwksUrl =
+      process.env.KEYCLOAK_JWKS_URL ||
+      `${KEYCLOAK_URL}/realms/${KEYCLOAK_REALM}/protocol/openid-connect/certs`;
+    jwksCache = createRemoteJWKSet(new URL(jwksUrl));
+  }
+  return jwksCache;
+}
 
 type TokenExchangeResult = {
   ok: boolean;
@@ -198,17 +211,14 @@ function parseJwtPayload(token: string): JwtPayload | null {
 
 export { parseJwtPayload };
 
-export function hasRequiredAdminRole(token: string): boolean {
+function payloadHasAdminRole(payload: JwtPayload | null): boolean {
   const requiredRoles = KEYCLOAK_ADMIN_ROLES.split(",")
     .map((role) => role.trim())
     .filter(Boolean);
 
-  if (requiredRoles.length === 0) {
+  if (requiredRoles.length === 0 || !payload) {
     return false;
   }
-
-  const payload = parseJwtPayload(token);
-  if (!payload) return false;
 
   const realmRoles = Array.isArray(payload.realm_access?.roles)
     ? (payload.realm_access?.roles ?? [])
@@ -219,4 +229,49 @@ export function hasRequiredAdminRole(token: string): boolean {
 
   const roles = new Set<string>([...realmRoles, ...clientRoles]);
   return requiredRoles.some((role) => roles.has(role));
+}
+
+export function hasRequiredAdminRole(token: string): boolean {
+  return payloadHasAdminRole(parseJwtPayload(token));
+}
+
+export type VerifiedAdminIdentity = {
+  sub: string;
+  username: string;
+};
+
+/**
+ * Cryptographically verifies the JWT against Keycloak JWKS (RS256 + issuer + exp)
+ * and confirms required admin roles (AUTH-07).
+ */
+export async function verifyAdminToken(
+  token: string,
+): Promise<VerifiedAdminIdentity | null> {
+  if (!token) return null;
+  try {
+    const issuer =
+      process.env.KEYCLOAK_ISSUER || `${KEYCLOAK_URL}/realms/${KEYCLOAK_REALM}`;
+    const { payload } = await jwtVerify(token, getKeycloakJwks(), {
+      issuer,
+      algorithms: ["RS256"],
+    });
+    if (!payloadHasAdminRole(payload as unknown as JwtPayload)) {
+      return null;
+    }
+    const sub = typeof payload.sub === "string" ? payload.sub : "";
+    if (!sub) return null;
+    const p = payload as Record<string, unknown>;
+    const username =
+      (typeof p.preferred_username === "string" && p.preferred_username) ||
+      (typeof p.name === "string" && p.name) ||
+      (typeof p.email === "string" && p.email) ||
+      "admin";
+    return { sub, username };
+  } catch {
+    return null;
+  }
+}
+
+export async function verifyAndCheckAdminRole(token: string): Promise<boolean> {
+  return (await verifyAdminToken(token)) !== null;
 }
