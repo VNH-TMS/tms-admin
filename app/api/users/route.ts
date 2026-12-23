@@ -77,16 +77,36 @@ async function getAdminAccessToken(): Promise<string> {
   return data.access_token;
 }
 
+async function fetchRoleUserIds(adminToken: string, roleName: string): Promise<Set<string>> {
+  try {
+    const endpoint = `${KEYCLOAK_URL}/admin/realms/${KEYCLOAK_REALM}/roles/${encodeURIComponent(roleName)}/users?max=500`;
+    const res = await fetch(endpoint, {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${adminToken}`,
+        "Content-Type": "application/json",
+      },
+    });
+    if (!res.ok) return new Set();
+    const list = (await res.json()) as Array<{ id?: string }>;
+    return new Set(list.map((u) => u.id).filter((id): id is string => Boolean(id)));
+  } catch {
+    return new Set();
+  }
+}
+
 /**
-//  * Fetch users from Keycloak Admin API
+ * Fetch users from Keycloak Admin API
  */
 async function getKeycloakUsers(
   page: number = 1,
   limit: number = 20,
   search?: string
 ): Promise<{
-  users: any[];
+  users: KeycloakUser[];
   total: number;
+  adminIds: Set<string>;
+  operatorIds: Set<string>;
 }> {
   const adminToken = await getAdminAccessToken();
   const first = (page - 1) * limit; // Keycloak uses "first" for offset
@@ -98,58 +118,67 @@ async function getKeycloakUsers(
     usersEndpoint += `&search=${encodeURIComponent(search)}`;
   }
 
-  const response = await fetch(usersEndpoint, {
-    method: "GET",
-    headers: {
-      Authorization: `Bearer ${adminToken}`,
-      "Content-Type": "application/json",
-    },
-  });
-
-  if (!response.ok) {
-    throw new Error(`Failed to fetch users: ${response.statusText}`);
-  }
-
-  // Get total count from another endpoint
   let countEndpoint = `${KEYCLOAK_URL}/admin/realms/${KEYCLOAK_REALM}/users/count`;
   if (search) {
     countEndpoint += `?search=${encodeURIComponent(search)}`;
   }
 
-  const countResponse = await fetch(countEndpoint, {
-    method: "GET",
-    headers: {
-      Authorization: `Bearer ${adminToken}`,
-      "Content-Type": "application/json",
-    },
-  });
+  const [response, countResponse, adminIds, operatorIds] = await Promise.all([
+    fetch(usersEndpoint, {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${adminToken}`,
+        "Content-Type": "application/json",
+      },
+    }),
+    fetch(countEndpoint, {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${adminToken}`,
+        "Content-Type": "application/json",
+      },
+    }),
+    fetchRoleUserIds(adminToken, "tms-admin"),
+    fetchRoleUserIds(adminToken, "tms-operator"),
+  ]);
+
+  if (!response.ok) {
+    throw new Error(`Failed to fetch users: ${response.statusText}`);
+  }
 
   const total = countResponse.ok ? await countResponse.json() : 0;
   const users = await response.json();
 
-  return { users, total };
+  return { users, total, adminIds, operatorIds };
 }
 
 /**
  * Convert Keycloak user to our format
  */
-function transformKeycloakUser(kcUser: KeycloakUser) {
+function transformKeycloakUser(
+  kcUser: KeycloakUser,
+  adminIds?: Set<string>,
+  operatorIds?: Set<string>
+) {
+  const isAdmin = adminIds?.has(kcUser.id) || kcUser.realmRoles?.includes("tms-admin");
+  const isOperator = operatorIds?.has(kcUser.id) || kcUser.realmRoles?.includes("tms-operator");
+
   return {
     id: kcUser.id,
     keycloak_id: kcUser.id,
+    username: kcUser.username || "",
+    first_name: kcUser.firstName || "",
+    last_name: kcUser.lastName || "",
     email: kcUser.email || "",
     full_name: `${kcUser.firstName || ""} ${kcUser.lastName || ""}`.trim() || kcUser.username,
-    keycloak_role: kcUser.realmRoles?.includes("tms-admin")
-      ? "tms-admin"
-      : kcUser.realmRoles?.includes("tms-operator")
-        ? "tms-operator"
-        : "tms-user",
+    keycloak_role: isAdmin ? "tms-admin" : isOperator ? "tms-operator" : "tms-user",
     avatar_url: undefined,
     bio: undefined,
     phone: undefined,
     is_active: kcUser.enabled,
-    created_at: new Date(kcUser.createdTimestamp).toISOString(),
-    updated_at: new Date(kcUser.createdTimestamp).toISOString(),
+    email_verified: Boolean(kcUser.emailVerified),
+    created_at: new Date(kcUser.createdTimestamp || Date.now()).toISOString(),
+    updated_at: new Date(kcUser.createdTimestamp || Date.now()).toISOString(),
     last_login_at: undefined,
   };
 }
@@ -164,10 +193,10 @@ export async function GET(request: NextRequest) {
     const limit = Number(searchParams.get("limit")) || 20;
     const search = searchParams.get("search") || undefined;
 
-    const { users, total } = await getKeycloakUsers(page, limit, search);
+    const { users, total, adminIds, operatorIds } = await getKeycloakUsers(page, limit, search);
 
     return NextResponse.json({
-      data: users.map(transformKeycloakUser),
+      data: users.map((u) => transformKeycloakUser(u, adminIds, operatorIds)),
       total,
       page,
       limit,
@@ -233,11 +262,15 @@ export async function PUT(request: NextRequest) {
       throw new Error("Failed to fetch updated user");
     }
 
-    const updatedUser = await userResponse.json();
+    const [updatedUser, adminIds, operatorIds] = await Promise.all([
+      userResponse.json(),
+      fetchRoleUserIds(adminToken, "tms-admin"),
+      fetchRoleUserIds(adminToken, "tms-operator"),
+    ]);
 
     return NextResponse.json({
       success: true,
-      data: transformKeycloakUser(updatedUser),
+      data: transformKeycloakUser(updatedUser, adminIds, operatorIds),
     });
   } catch (error) {
     console.error("Error updating user:", error);

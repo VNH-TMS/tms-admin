@@ -24,12 +24,16 @@ export default function UserEditModal({ user, isOpen, onClose, onSave }: UserEdi
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Update form when user changes or modal opens
   useEffect(() => {
     if (user && isOpen) {
-      const nameParts = user.full_name.split(" ");
-      const firstName = nameParts[0] || "";
-      const lastName = nameParts.slice(1).join(" ") || "";
+      let firstName = user.first_name ?? "";
+      let lastName = user.last_name ?? "";
+
+      if (user.first_name === undefined && user.last_name === undefined) {
+        const nameParts = user.full_name.split(" ");
+        firstName = nameParts[0] || "";
+        lastName = nameParts.slice(1).join(" ") || "";
+      }
 
       setFormData({
         firstName,
@@ -41,18 +45,29 @@ export default function UserEditModal({ user, isOpen, onClose, onSave }: UserEdi
     }
   }, [user, isOpen]);
 
-  // Reset form when closing
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !loading) {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isOpen, loading, onClose]);
+
   const handleClose = () => {
+    if (loading) return;
     setFormData({ firstName: "", lastName: "", email: "", enabled: true });
     setError(null);
     onClose();
   };
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
-    const { name, value, type } = e.target;
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const { name, value, type, checked } = e.target;
     setFormData((prev) => ({
       ...prev,
-      [name]: type === "checkbox" ? (e.target as HTMLInputElement).checked : value,
+      [name]: type === "checkbox" ? checked : value,
     }));
   };
 
@@ -64,14 +79,14 @@ export default function UserEditModal({ user, isOpen, onClose, onSave }: UserEdi
       setLoading(true);
       setError(null);
       await onSave(user.id, {
-        firstName: formData.firstName,
-        lastName: formData.lastName,
-        email: formData.email,
+        firstName: formData.firstName.trim(),
+        lastName: formData.lastName.trim(),
+        email: formData.email.trim(),
         enabled: formData.enabled,
       });
-      handleClose();
+      setFormData({ firstName: "", lastName: "", email: "", enabled: true });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save user");
+      setError(err instanceof Error ? err.message : "Không thể lưu thay đổi tài khoản");
     } finally {
       setLoading(false);
     }
@@ -83,11 +98,28 @@ export default function UserEditModal({ user, isOpen, onClose, onSave }: UserEdi
 
   return (
     <div className={styles.overlay} onClick={handleClose}>
-      <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
+      <div
+        className={styles.modal}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="edit-user-modal-title"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className={styles.header}>
-          <h2>Edit User</h2>
-          <button className={styles.closeBtn} onClick={handleClose} aria-label="Close">
-            ✕
+          <div>
+            <h2 id="edit-user-modal-title">Chỉnh sửa tài khoản</h2>
+            {user.username && <p className={styles.subHandle}>@{user.username}</p>}
+          </div>
+          <button
+            type="button"
+            className={styles.closeBtn}
+            onClick={handleClose}
+            aria-label="Đóng hộp thoại chỉnh sửa"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+              <path d="M18 6 6 18" />
+              <path d="m6 6 12 12" />
+            </svg>
           </button>
         </div>
 
@@ -98,55 +130,58 @@ export default function UserEditModal({ user, isOpen, onClose, onSave }: UserEdi
         )}
 
         <form onSubmit={handleSubmit} className={styles.form}>
-          <div className={styles.formGroup}>
-            <label htmlFor="firstName">First Name</label>
-            <input
-              type="text"
-              id="firstName"
-              name="firstName"
-              value={formData.firstName}
-              onChange={handleChange}
-              placeholder="First name"
-            />
+          <div className={styles.splitRow}>
+            <div className={styles.formGroup}>
+              <label htmlFor="firstName">Họ / Tên đệm</label>
+              <input
+                type="text"
+                id="firstName"
+                name="firstName"
+                value={formData.firstName}
+                onChange={handleChange}
+                placeholder="Ví dụ: Nguyễn"
+              />
+            </div>
+
+            <div className={styles.formGroup}>
+              <label htmlFor="lastName">Tên</label>
+              <input
+                type="text"
+                id="lastName"
+                name="lastName"
+                value={formData.lastName}
+                onChange={handleChange}
+                placeholder="Ví dụ: Hải Vinh"
+              />
+            </div>
           </div>
 
           <div className={styles.formGroup}>
-            <label htmlFor="lastName">Last Name</label>
-            <input
-              type="text"
-              id="lastName"
-              name="lastName"
-              value={formData.lastName}
-              onChange={handleChange}
-              placeholder="Last name"
-            />
-          </div>
-
-          <div className={styles.formGroup}>
-            <label htmlFor="email">Email</label>
+            <label htmlFor="email">Địa chỉ Email</label>
             <input
               type="email"
               id="email"
               name="email"
               value={formData.email}
               onChange={handleChange}
-              placeholder="Email address"
+              placeholder="user@company.vn"
               required
             />
           </div>
 
-          <div className={styles.formGroup}>
-            <label htmlFor="enabled" className={styles.checkboxLabel}>
-              <input
-                type="checkbox"
-                id="enabled"
-                name="enabled"
-                checked={formData.enabled}
-                onChange={handleChange}
-              />
-              <span>Active</span>
-            </label>
-          </div>
+          <label htmlFor="enabled" className={styles.statusToggleCard}>
+            <input
+              type="checkbox"
+              id="enabled"
+              name="enabled"
+              checked={formData.enabled}
+              onChange={handleChange}
+            />
+            <div className={styles.statusToggleText}>
+              <strong>Kích hoạt tài khoản</strong>
+              <span>Cho phép người dùng đăng nhập qua cổng SSO Keycloak.</span>
+            </div>
+          </label>
 
           <div className={styles.actions}>
             <button
@@ -155,10 +190,10 @@ export default function UserEditModal({ user, isOpen, onClose, onSave }: UserEdi
               className={styles.cancelBtn}
               disabled={loading}
             >
-              Cancel
+              Hủy bỏ
             </button>
             <button type="submit" className={styles.saveBtn} disabled={loading}>
-              {loading ? "Saving..." : "Save Changes"}
+              {loading ? "Đang lưu…" : "Lưu thay đổi"}
             </button>
           </div>
         </form>

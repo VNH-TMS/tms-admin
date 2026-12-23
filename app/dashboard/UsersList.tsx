@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   fetchUsers,
   User,
@@ -12,253 +12,566 @@ import UserEditModal from "./UserEditModal";
 import DeleteConfirmDialog from "./DeleteConfirmDialog";
 import styles from "./UsersList.module.css";
 
+type FilterChip = "all" | "admin" | "operator" | "user" | "active" | "inactive";
+
+const FILTER_CHIPS: Array<{ id: FilterChip; label: string }> = [
+  { id: "all", label: "Tất cả" },
+  { id: "active", label: "Đang hoạt động" },
+  { id: "inactive", label: "Tạm khóa" },
+  { id: "admin", label: "Quản trị viên" },
+  { id: "operator", label: "Điều hành" },
+  { id: "user", label: "Nhân sự" },
+];
+
+function getRoleMeta(role: string): { label: string; className: string } {
+  switch (role) {
+    case "tms-admin":
+      return { label: "Quản trị viên", className: styles.roleAdmin };
+    case "tms-operator":
+      return { label: "Điều hành", className: styles.roleOperator };
+    default:
+      return { label: "Nhân sự", className: styles.roleUser };
+  }
+}
+
+function getInitials(fullName: string, email: string): string {
+  const source = (fullName || email || "U").trim();
+  const parts = source.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    const first = parts[0]?.charAt(0) ?? "";
+    const last = parts[parts.length - 1]?.charAt(0) ?? "";
+    return `${first}${last}`.toUpperCase();
+  }
+  return source.slice(0, 2).toUpperCase();
+}
+
 export default function UsersList() {
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [limit, setLimit] = useState(20);
+  const [searchInput, setSearchInput] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [activeFilter, setActiveFilter] = useState<FilterChip>("all");
   const [editingUser, setEditingUser] = useState<User | null>(null);
   const [deletingUser, setDeletingUser] = useState<User | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
 
   useEffect(() => {
-    const loadUsers = async () => {
-      try {
-        setLoading(true);
-        setError(null);
-        const response: UserListResponse = await fetchUsers(page, limit);
-        setUsers(response.data);
-        setTotal(response.total);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Failed to load users");
-        setUsers([]);
-      } finally {
-        setLoading(false);
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchInput.trim());
+      setPage(1);
+    }, 280);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(null), 4000);
+    return () => clearTimeout(timer);
+  }, [notice]);
+
+  const loadUsers = useCallback(async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const response: UserListResponse = await fetchUsers(
+        page,
+        limit,
+        debouncedSearch || undefined
+      );
+      setUsers(response.data);
+      setTotal(response.total);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Không thể tải danh sách người dùng");
+      setUsers([]);
+    } finally {
+      setLoading(false);
+    }
+  }, [page, limit, debouncedSearch]);
+
+  useEffect(() => {
+    void loadUsers();
+  }, [loadUsers]);
+
+  const filteredUsers = useMemo(() => {
+    return users.filter((u) => {
+      switch (activeFilter) {
+        case "active":
+          return u.is_active;
+        case "inactive":
+          return !u.is_active;
+        case "admin":
+          return u.keycloak_role === "tms-admin";
+        case "operator":
+          return u.keycloak_role === "tms-operator";
+        case "user":
+          return u.keycloak_role === "tms-user";
+        default:
+          return true;
       }
-    };
+    });
+  }, [users, activeFilter]);
 
-    loadUsers();
-  }, [page, limit]);
+  const stats = useMemo(() => {
+    const activeCount = users.filter((u) => u.is_active).length;
+    const inactiveCount = users.length - activeCount;
+    const privilegedCount = users.filter(
+      (u) => u.keycloak_role === "tms-admin" || u.keycloak_role === "tms-operator"
+    ).length;
+    return { activeCount, inactiveCount, privilegedCount };
+  }, [users]);
 
-  const totalPages = Math.ceil(total / limit);
+  const totalPages = Math.max(1, Math.ceil(total / limit));
 
-  const handlePreviousPage = () => {
-    if (page > 1) setPage(page - 1);
-  };
-
-  const handleNextPage = () => {
-    if (page < totalPages) setPage(page + 1);
-  };
-
-  const handleEditUser = (user: User) => {
-    setEditingUser(user);
-  };
-
-  const handleSaveUser = async (userId: string, data: any) => {
+  const handleSaveUser = async (
+    userId: string,
+    data: { firstName?: string; lastName?: string; email?: string; enabled?: boolean }
+  ) => {
     try {
       setActionLoading(true);
       const updatedUser = await updateUser(userId, data);
       setUsers((prev) => prev.map((u) => (u.id === userId ? updatedUser : u)));
       setEditingUser(null);
-    } catch (err) {
-      throw err;
+      setNotice(`Đã cập nhật thông tin tài khoản "${updatedUser.full_name}".`);
     } finally {
       setActionLoading(false);
     }
-  };
-
-  const handleDeleteUser = (user: User) => {
-    setDeletingUser(user);
   };
 
   const handleConfirmDelete = async () => {
     if (!deletingUser) return;
-
+    const targetName = deletingUser.full_name;
     try {
       setActionLoading(true);
       await deleteUser(deletingUser.id);
       setUsers((prev) => prev.filter((u) => u.id !== deletingUser.id));
+      setTotal((prev) => Math.max(0, prev - 1));
       setDeletingUser(null);
+      setNotice(`Đã xóa tài khoản "${targetName}" khỏi hệ thống.`);
 
-      // Update total count
       if (users.length === 1 && page > 1) {
         setPage(page - 1);
       }
-    } catch (err) {
-      throw err;
     } finally {
       setActionLoading(false);
     }
   };
 
-  const getRoleColor = (role: string): string => {
-    switch (role) {
-      case "tms-admin":
-        return styles.roleAdmin;
-      case "tms-operator":
-        return styles.roleOperator;
-      default:
-        return styles.roleUser;
-    }
+  const handleResetFilters = () => {
+    setSearchInput("");
+    setDebouncedSearch("");
+    setActiveFilter("all");
+    setPage(1);
   };
-
-  const getStatusColor = (isActive: boolean): string => {
-    return isActive ? styles.statusActive : styles.statusInactive;
-  };
-
-  if (loading && users.length === 0) {
-    return (
-      <div className={styles.container}>
-        <div className={styles.loading}>
-          <div className={styles.spinner}></div>
-          <p>Loading users...</p>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className={styles.container}>
-      {error && (
-        <div className={styles.error} role="alert">
-          <strong>Error:</strong> {error}
+      {/* Page Title & Action Header */}
+      <div className={styles.pageHeader}>
+        <div>
+          <p className={styles.pageEyebrow}>ĐỊNH DANH &amp; TRUY CẬP KEYCLOAK</p>
+          <h1 className={styles.pageTitle}>Quản lý người dùng hệ thống</h1>
+          <p className={styles.pageSubtitle}>
+            Giám sát danh sách nhân sự, trạng thái kích hoạt SSO và phân quyền vai trò trên toàn nền
+            tảng VNH-TMS.
+          </p>
         </div>
-      )}
 
-      <div className={styles.header}>
-        <h1>Users Management</h1>
-        <div className={styles.stats}>
-          <span className={styles.statItem}>
-            Total Users: <strong>{total}</strong>
-          </span>
-          <span className={styles.statItem}>
-            Page:{" "}
-            <strong>
-              {page} of {totalPages}
-            </strong>
-          </span>
+        <div className={styles.headerActions}>
+          <button
+            type="button"
+            onClick={() => void loadUsers()}
+            disabled={loading}
+            className={styles.refreshBtn}
+            title="Làm mới dữ liệu từ Keycloak"
+          >
+            <svg
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className={loading ? styles.spinIcon : undefined}
+              aria-hidden="true"
+            >
+              <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" />
+              <path d="M21 3v5h-5" />
+            </svg>
+            <span>{loading ? "Đang đồng bộ…" : "Làm mới"}</span>
+          </button>
         </div>
       </div>
 
-      {users.length === 0 ? (
-        <div className={styles.emptyState}>
-          <p>No users found</p>
+      {/* KPI Strip */}
+      <section className={styles.kpiGrid} aria-label="Thống kê nhanh tài khoản">
+        <article className={styles.kpiCard}>
+          <div className={styles.kpiHeader}>
+            <span>Tổng tài khoản</span>
+            <span className={`${styles.kpiIcon} ${styles.kpiIconTeal}`} aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                <circle cx="9" cy="7" r="4" />
+                <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+              </svg>
+            </span>
+          </div>
+          <strong className={styles.kpiValue}>{total}</strong>
+          <p className={styles.kpiMeta}>Toàn bộ realm Keycloak</p>
+        </article>
+
+        <article className={styles.kpiCard}>
+          <div className={styles.kpiHeader}>
+            <span>Đang hoạt động</span>
+            <span className={`${styles.kpiIcon} ${styles.kpiIconGreen}`} aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+                <polyline points="22 4 12 14.01 9 11.01" />
+              </svg>
+            </span>
+          </div>
+          <strong className={styles.kpiValue}>{stats.activeCount}</strong>
+          <p className={styles.kpiMeta}>Trên trang hiện tại ({users.length} dòng)</p>
+        </article>
+
+        <article className={styles.kpiCard}>
+          <div className={styles.kpiHeader}>
+            <span>Quản trị &amp; Điều hành</span>
+            <span className={`${styles.kpiIcon} ${styles.kpiIconSky}`} aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+              </svg>
+            </span>
+          </div>
+          <strong className={styles.kpiValue}>{stats.privilegedCount}</strong>
+          <p className={styles.kpiMeta}>Vai trò Admin / Operator</p>
+        </article>
+
+        <article className={styles.kpiCard}>
+          <div className={styles.kpiHeader}>
+            <span>Tạm khóa</span>
+            <span className={`${styles.kpiIcon} ${styles.kpiIconAmber}`} aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <circle cx="12" cy="12" r="10" />
+                <line x1="4.93" y1="4.93" x2="19.07" y2="19.07" />
+              </svg>
+            </span>
+          </div>
+          <strong className={styles.kpiValue}>{stats.inactiveCount}</strong>
+          <p className={styles.kpiMeta}>Tài khoản đang vô hiệu hóa</p>
+        </article>
+      </section>
+
+      {/* Alerts */}
+      {notice && (
+        <div className={styles.noticeBanner} role="status" aria-live="polite">
+          <span>{notice}</span>
+          <button
+            type="button"
+            onClick={() => setNotice(null)}
+            className={styles.bannerClose}
+            aria-label="Đóng thông báo"
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+              <path d="M18 6 6 18" />
+              <path d="m6 6 12 12" />
+            </svg>
+          </button>
+        </div>
+      )}
+
+      {error && (
+        <div className={styles.errorBanner} role="alert">
+          <div>
+            <strong>Lỗi truy vấn:</strong> {error}
+          </div>
+          <button type="button" onClick={() => void loadUsers()} className={styles.retryBtn}>
+            Thử lại
+          </button>
+        </div>
+      )}
+
+      {/* Search & Filter Toolbar */}
+      <div className={styles.toolbarCard}>
+        <div className={styles.searchBox}>
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className={styles.searchIcon}
+            aria-hidden="true"
+          >
+            <circle cx="11" cy="11" r="8" />
+            <line x1="21" y1="21" x2="16.65" y2="16.65" />
+          </svg>
+          <input
+            type="search"
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            placeholder="Tìm theo họ tên, username hoặc địa chỉ email…"
+            aria-label="Tìm kiếm người dùng"
+            className={styles.searchInput}
+          />
+          {searchInput && (
+            <button
+              type="button"
+              onClick={() => setSearchInput("")}
+              className={styles.clearSearchBtn}
+              aria-label="Xóa từ khóa tìm kiếm"
+              title="Xóa tìm kiếm"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+                <path d="M18 6 6 18" />
+                <path d="m6 6 12 12" />
+              </svg>
+            </button>
+          )}
+        </div>
+
+        <div className={styles.filterChips} role="group" aria-label="Bộ lọc nhanh">
+          {FILTER_CHIPS.map((chip) => {
+            const isSelected = activeFilter === chip.id;
+            return (
+              <button
+                key={chip.id}
+                type="button"
+                onClick={() => setActiveFilter(chip.id)}
+                className={isSelected ? styles.chipActive : styles.chip}
+                aria-pressed={isSelected}
+              >
+                {chip.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Data Table / Skeleton / Empty State */}
+      {loading && users.length === 0 ? (
+        <div
+          className={styles.tableCard}
+          role="status"
+          aria-busy="true"
+          aria-label="Đang tải danh sách người dùng"
+        >
+          <div className={styles.skeletonList}>
+            {Array.from({ length: 6 }).map((_, idx) => (
+              <div key={idx} className={styles.skeletonRow}>
+                <span className={styles.skeletonAvatar} />
+                <span className={styles.skeletonLineWide} />
+                <span className={styles.skeletonLineMed} />
+                <span className={styles.skeletonPill} />
+                <span className={styles.skeletonPill} />
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : filteredUsers.length === 0 ? (
+        <div className={styles.emptyState} role="status">
+          <div className={styles.emptyIcon} aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+              <circle cx="11" cy="11" r="8" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
+          </div>
+          <h2>Không tìm thấy người dùng phù hợp</h2>
+          <p>
+            {debouncedSearch || activeFilter !== "all"
+              ? "Không có tài khoản nào khớp với từ khóa hoặc bộ lọc đang chọn."
+              : "Hiện chưa có tài khoản người dùng nào trong danh mục."}
+          </p>
+          {(debouncedSearch || activeFilter !== "all") && (
+            <button type="button" onClick={handleResetFilters} className={styles.resetFilterBtn}>
+              Xóa bộ lọc tìm kiếm
+            </button>
+          )}
         </div>
       ) : (
-        <div className={styles.tableWrapper}>
-          <table className={styles.table}>
-            <thead>
-              <tr>
-                <th>Email</th>
-                <th>Full Name</th>
-                <th>Role</th>
-                <th>Status</th>
-                <th>Created</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {users.map((user) => (
-                <tr key={user.id} className={styles.row}>
-                  <td className={styles.email}>{user.email}</td>
-                  <td className={styles.name}>{user.full_name}</td>
-                  <td>
-                    <span className={`${styles.badge} ${getRoleColor(user.keycloak_role)}`}>
-                      {user.keycloak_role.replace("tms-", "")}
-                    </span>
-                  </td>
-                  <td>
-                    <span className={`${styles.badge} ${getStatusColor(user.is_active)}`}>
-                      {user.is_active ? "Active" : "Inactive"}
-                    </span>
-                  </td>
-                  <td className={styles.date}>
-                    {new Date(user.created_at).toLocaleString("vi-VN")}
-                  </td>
-                  <td>
-                    <button
-                      className={styles.actionBtn}
-                      onClick={() => handleEditUser(user)}
-                      disabled={actionLoading}
-                      title="Edit user"
-                      aria-label="Edit user"
-                    >
-                      <svg
-                        width="18"
-                        height="18"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                      >
-                        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
-                        <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
-                      </svg>
-                    </button>
-                    <button
-                      className={`${styles.actionBtn} ${styles.deleteBtn}`}
-                      onClick={() => handleDeleteUser(user)}
-                      disabled={actionLoading}
-                      title="Delete user"
-                      aria-label="Delete user"
-                    >
-                      <svg
-                        width="18"
-                        height="18"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                      >
-                        <polyline points="3 6 5 6 21 6"></polyline>
-                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-                        <line x1="10" y1="11" x2="10" y2="17"></line>
-                        <line x1="14" y1="11" x2="14" y2="17"></line>
-                      </svg>
-                    </button>
-                  </td>
+        <div className={styles.tableCard}>
+          <div className={styles.tableWrapper}>
+            <table className={styles.table}>
+              <thead>
+                <tr>
+                  <th scope="col">Người dùng</th>
+                  <th scope="col">Địa chỉ Email</th>
+                  <th scope="col">Vai trò</th>
+                  <th scope="col">Trạng thái</th>
+                  <th scope="col">Ngày tạo</th>
+                  <th scope="col" className={styles.thActions}>
+                    Thao tác
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {filteredUsers.map((user) => {
+                  const roleMeta = getRoleMeta(user.keycloak_role);
+                  return (
+                    <tr key={user.id} className={styles.row}>
+                      <td>
+                        <div className={styles.userCell}>
+                          <span className={styles.userCellAvatar} aria-hidden="true">
+                            {getInitials(user.full_name, user.email)}
+                          </span>
+                          <div className={styles.userCellInfo}>
+                            <span className={styles.userFullName}>{user.full_name}</span>
+                            {user.username && (
+                              <span className={styles.userHandle}>@{user.username}</span>
+                            )}
+                          </div>
+                        </div>
+                      </td>
+                      <td className={styles.emailCell}>
+                        {user.email ? (
+                          <span className={styles.emailText}>{user.email}</span>
+                        ) : (
+                          <span className={styles.mutedDash}>Chưa cập nhật</span>
+                        )}
+                      </td>
+                      <td>
+                        <span className={`${styles.badge} ${roleMeta.className}`}>
+                          {roleMeta.label}
+                        </span>
+                      </td>
+                      <td>
+                        <span
+                          className={`${styles.statusBadge} ${
+                            user.is_active ? styles.statusActive : styles.statusInactive
+                          }`}
+                        >
+                          <span className={styles.statusDot} aria-hidden="true" />
+                          {user.is_active ? "Đang hoạt động" : "Tạm khóa"}
+                        </span>
+                      </td>
+                      <td className={styles.dateCell}>
+                        {new Date(user.created_at).toLocaleDateString("vi-VN", {
+                          day: "2-digit",
+                          month: "2-digit",
+                          year: "numeric",
+                        })}
+                      </td>
+                      <td className={styles.actionsCell}>
+                        <div className={styles.rowActions}>
+                          <button
+                            type="button"
+                            className={styles.actionBtn}
+                            onClick={() => setEditingUser(user)}
+                            disabled={actionLoading}
+                            title={`Chỉnh sửa ${user.full_name}`}
+                            aria-label={`Chỉnh sửa tài khoản ${user.full_name}`}
+                          >
+                            <svg
+                              width="16"
+                              height="16"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              aria-hidden="true"
+                            >
+                              <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                              <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+                            </svg>
+                            <span className={styles.actionLabel}>Sửa</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            className={`${styles.actionBtn} ${styles.deleteBtn}`}
+                            onClick={() => setDeletingUser(user)}
+                            disabled={actionLoading}
+                            title={`Xóa ${user.full_name}`}
+                            aria-label={`Xóa tài khoản ${user.full_name}`}
+                          >
+                            <svg
+                              width="16"
+                              height="16"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              aria-hidden="true"
+                            >
+                              <polyline points="3 6 5 6 21 6" />
+                              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                            </svg>
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Pagination Bar */}
+          <div className={styles.paginationBar}>
+            <div className={styles.paginationSummary}>
+              Hiển thị <strong>{filteredUsers.length}</strong> / <strong>{total}</strong> tài khoản
+            </div>
+
+            <div className={styles.paginationControls}>
+              <label className={styles.limitLabel}>
+                <span>Hiển thị</span>
+                <select
+                  value={limit}
+                  onChange={(e) => {
+                    setLimit(Number(e.target.value));
+                    setPage(1);
+                  }}
+                  className={styles.limitSelect}
+                  aria-label="Số dòng mỗi trang"
+                >
+                  <option value={10}>10 dòng</option>
+                  <option value={20}>20 dòng</option>
+                  <option value={50}>50 dòng</option>
+                  <option value={100}>100 dòng</option>
+                </select>
+              </label>
+
+              <div className={styles.pageNavGroup}>
+                <button
+                  type="button"
+                  onClick={() => page > 1 && setPage(page - 1)}
+                  disabled={page <= 1 || loading}
+                  className={styles.paginationBtn}
+                  aria-label="Trang trước"
+                >
+                  ← Trước
+                </button>
+                <span className={styles.pageIndicator}>
+                  Trang <strong>{page}</strong> / <strong>{totalPages}</strong>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => page < totalPages && setPage(page + 1)}
+                  disabled={page >= totalPages || loading}
+                  className={styles.paginationBtn}
+                  aria-label="Trang tiếp theo"
+                >
+                  Tiếp →
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       )}
-
-      <div className={styles.pagination}>
-        <button onClick={handlePreviousPage} disabled={page === 1} className={styles.paginationBtn}>
-          ← Previous
-        </button>
-
-        <div className={styles.pageInfo}>
-          <span>
-            Page <strong>{page}</strong> of <strong>{totalPages}</strong>
-          </span>
-        </div>
-
-        <button
-          onClick={handleNextPage}
-          disabled={page >= totalPages}
-          className={styles.paginationBtn}
-        >
-          Next →
-        </button>
-
-        <select
-          value={limit}
-          onChange={(e) => {
-            setLimit(Number(e.target.value));
-            setPage(1);
-          }}
-          className={styles.limitSelect}
-        >
-          <option value={10}>10 per page</option>
-          <option value={20}>20 per page</option>
-          <option value={50}>50 per page</option>
-          <option value={100}>100 per page</option>
-        </select>
-      </div>
 
       <UserEditModal
         user={editingUser}
@@ -269,7 +582,7 @@ export default function UsersList() {
 
       <DeleteConfirmDialog
         isOpen={!!deletingUser}
-        userName={deletingUser?.full_name || "User"}
+        userName={deletingUser?.full_name || "Người dùng"}
         onConfirm={handleConfirmDelete}
         onCancel={() => setDeletingUser(null)}
       />

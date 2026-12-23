@@ -6,8 +6,8 @@ import UsersList from "./UsersList";
 import { getSessionCookiePrefix, hasRequiredAdminRole } from "../../lib/keycloak";
 
 export const metadata: Metadata = {
-  title: "TMS Admin | Dashboard",
-  description: "Admin dashboard with users management",
+  title: "VNH-TMS Admin | Quản trị người dùng",
+  description: "Quản lý danh sách tài khoản, phân quyền vai trò Keycloak và trạng thái truy cập hệ thống",
 };
 
 export default function DashboardPage() {

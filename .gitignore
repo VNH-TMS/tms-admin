@@ -43,5 +43,21 @@ yarn-error.log*
 
 # OS
 Thumbs.db
-# Added by code-review-graph
+# Added by code-review-graph & local AI tooling
 .code-review-graph/
+.claude/
+.codebuddy/
+.cursorrules
+.gemini/
+.github/code-review-graph.instruction.md
+.kiro/
+.mcp.json
+.qoder/
+.windsurfrules
+AGENTS.md
+CLAUDE.md
+CODEBUDDY.md
+GEMINI.md
+QODER.md
+opencode.jsonc
+tsconfig.tsbuildinfo

@@ -15,24 +15,12 @@ function appendMessage(messages: ChatMessage[], message: ChatMessage): ChatMessa
 }
 
 function formatTime(value: string): string {
-  return new Intl.DateTimeFormat(undefined, {
+  return new Intl.DateTimeFormat("vi-VN", {
     hour: "2-digit",
     minute: "2-digit",
   }).format(new Date(value));
 }
 
-/**
- * Format "đã xem" label based on who has read the message.
- * - 1 person: "Leader đã xem"
- * - 2 people: "Leader, A đã xem"
- * - 3+ people: "Leader, A và N người nữa đã xem"
- */
-/**
- * Format "đã xem" label based on who has read the message.
- * Filters out:
- *  - the message sender (they wrote it, no need to say "sender đã xem")
- *  - the current viewer (I'm looking at the chat right now, obviously I've seen it)
- */
 function formatSeenLabel(
   readers: ReadReceiptUser[],
   senderId: string,
@@ -75,23 +63,33 @@ export function ChatPanel({
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [unreadCounts, setUnreadCounts] = useState<Record<string, number>>({});
   const [showMobileRooms, setShowMobileRooms] = useState(true);
+  const [isNarrowMobile, setIsNarrowMobile] = useState(false);
   const typingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isTypingRef = useRef(false);
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const markReadTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  useEffect(() => {
+    const checkViewport = () => {
+      setIsNarrowMobile(window.matchMedia("(max-width: 640px)").matches);
+    };
+    checkViewport();
+    window.addEventListener("resize", checkViewport);
+    return () => window.removeEventListener("resize", checkViewport);
+  }, []);
+
+  const isConversationVisible =
+    isOpen && (!fullPage || !isNarrowMobile || !showMobileRooms);
+
   const selectedRoom = rooms.find((room) => room.id === selectedRoomId) ?? null;
 
   const onMessage = useCallback(
     (message: ChatMessage) => {
-      // Always append message if viewing that room
-      if (isOpen && message.roomId === selectedRoomId) {
+      if (isConversationVisible && message.roomId === selectedRoomId) {
         setMessages((current) => appendMessage(current, message));
       }
-      
-      // Increment unread count UNLESS user is actively viewing that room
-      // This means: show notification even when chat is closed OR when viewing a different room
-      const isViewingThisRoom = isOpen && message.roomId === selectedRoomId;
+
+      const isViewingThisRoom = isConversationVisible && message.roomId === selectedRoomId;
       if (!isViewingThisRoom && message.senderId !== currentUserId) {
         setUnreadCounts((current) => ({
           ...current,
@@ -99,15 +97,13 @@ export function ChatPanel({
         }));
       }
 
-      // Auto mark-read: when viewing this room and receiving a message from
-      // someone else, tell the backend so the sender sees "đã xem" in realtime.
-      // Debounced to avoid spamming the API when multiple messages arrive quickly.
       if (isViewingThisRoom && message.senderId !== currentUserId) {
         if (markReadTimerRef.current) clearTimeout(markReadTimerRef.current);
         markReadTimerRef.current = setTimeout(() => {
           void markRoomAsRead(message.roomId).catch(() => {});
         }, 300);
       }
+
       setRooms((current) =>
         current
           .map((room) =>
@@ -121,7 +117,7 @@ export function ChatPanel({
           )
       );
     },
-    [isOpen, selectedRoomId, currentUserId]
+    [isConversationVisible, selectedRoomId, currentUserId]
   );
 
   const onTyping = useCallback(
@@ -139,17 +135,11 @@ export function ChatPanel({
 
   const onMessagesRead = useCallback(
     (event: ChatMessagesReadEvent) => {
-      // No need to check event.roomId vs selectedRoomId:
-      // messages state only contains the current room's messages,
-      // so non-matching messageIds simply won't match any msg.id.
-      // Removing the roomId guard avoids stale-closure issues where
-      // the ref still points at a callback with an outdated selectedRoomId.
       setMessages((current) => {
         let changed = false;
         const next = current.map((msg) => {
           if (!event.messageIds.includes(msg.id)) return msg;
           const existingReaders = msg.readBy ?? [];
-          // Don't add duplicate readers
           if (existingReaders.some((r) => r.userId === event.reader.userId)) return msg;
           changed = true;
           return { ...msg, readBy: [...existingReaders, event.reader] };
@@ -162,6 +152,7 @@ export function ChatPanel({
 
   useEffect(() => {
     let isMounted = true;
+
     void fetch("/api/auth/me", { cache: "no-store" })
       .then(async (response) => {
         if (!response.ok) throw new Error("Unable to load current user");
@@ -173,7 +164,10 @@ export function ChatPanel({
       .catch(() => {
         if (isMounted) setCurrentUserId(null);
       });
-    return () => { isMounted = false; };
+
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   const allRoomIds = rooms.map((room) => room.id);
@@ -192,7 +186,7 @@ export function ChatPanel({
     try {
       const nextRooms = await getChatRooms();
       setRooms(nextRooms);
-      // Initialize unread counts from server-side data
+
       const serverUnreads: Record<string, number> = {};
       for (const room of nextRooms) {
         if (room.unreadCount && room.unreadCount > 0) {
@@ -200,8 +194,6 @@ export function ChatPanel({
         }
       }
       setUnreadCounts((current) => {
-        // Merge: keep client-side increments for rooms not in server data,
-        // but prefer server counts on initial load
         const merged = { ...serverUnreads };
         for (const [roomId, count] of Object.entries(current)) {
           if (!(roomId in merged) && count > 0) {
@@ -210,24 +202,37 @@ export function ChatPanel({
         }
         return merged;
       });
-      setSelectedRoomId((current) =>
-        current && nextRooms.some((room) => room.id === current)
-          ? current
-          : (nextRooms[0]?.id ?? null)
-      );
-    } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Unable to load chats");
-    }
-  }, []);
 
-  useEffect(() => { void loadRooms(); }, [loadRooms]);
-  useEffect(() => { if (isOpen) void loadRooms(); }, [isOpen, loadRooms]);
+      const narrowNow =
+        typeof window !== "undefined" && window.matchMedia("(max-width: 640px)").matches;
+      setSelectedRoomId((current) => {
+        if (current && nextRooms.some((room) => room.id === current)) {
+          return current;
+        }
+        if (fullPage && narrowNow) {
+          return null;
+        }
+        return nextRooms[0]?.id ?? null;
+      });
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : "Không thể tải danh sách chat");
+    }
+  }, [fullPage]);
 
   useEffect(() => {
-    if (!selectedRoomId || !isOpen) {
-      setMessages([]);
+    void loadRooms();
+  }, [loadRooms]);
+
+  useEffect(() => {
+    if (isOpen) void loadRooms();
+  }, [isOpen, loadRooms]);
+
+  useEffect(() => {
+    if (!selectedRoomId || !isConversationVisible) {
+      if (!isOpen) setMessages([]);
       return;
     }
+
     setUnreadCounts((current) => {
       if (!current[selectedRoomId]) return current;
       const next = { ...current };
@@ -235,10 +240,7 @@ export function ChatPanel({
       return next;
     });
 
-    // Mark room as read when entering it
-    void markRoomAsRead(selectedRoomId).catch(() => {
-      // silently ignore - socket will also try
-    });
+    void markRoomAsRead(selectedRoomId).catch(() => {});
     markRead(selectedRoomId);
 
     let cancelled = false;
@@ -248,32 +250,39 @@ export function ChatPanel({
     void getChatMessages(selectedRoomId)
       .then((page) => {
         if (!cancelled) {
-          setMessages(page.messages.sort(
-            (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
-          ));
+          setMessages(
+            page.messages.sort(
+              (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+            )
+          );
         }
       })
       .catch((loadError) => {
         if (!cancelled) {
-          setError(loadError instanceof Error ? loadError.message : "Unable to load messages");
+          setError(loadError instanceof Error ? loadError.message : "Không thể tải tin nhắn");
         }
       })
-      .finally(() => { if (!cancelled) setIsLoading(false); });
+      .finally(() => {
+        if (!cancelled) setIsLoading(false);
+      });
 
-    return () => { cancelled = true; setTypingUsers({}); };
-  // NOTE: isConnected intentionally excluded — socket reconnections should
-  // NOT re-fetch messages (that clears in-flight readBy updates from realtime
-  // events). Messages are re-fetched only when selectedRoomId or isOpen change.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, markRead, selectedRoomId]);
+    return () => {
+      cancelled = true;
+      setTypingUsers({});
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isConversationVisible, isOpen, markRead, selectedRoomId]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, typingUsers]);
 
-  useEffect(() => () => {
-    if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
-  }, []);
+  useEffect(
+    () => () => {
+      if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
+    },
+    []
+  );
 
   const handleDraftChange = (value: string) => {
     setDraft(value);
@@ -311,7 +320,7 @@ export function ChatPanel({
       setMessages((current) => appendMessage(current, message));
       setDraft("");
     } catch (sendError) {
-      setError(sendError instanceof Error ? sendError.message : "Unable to send message");
+      setError(sendError instanceof Error ? sendError.message : "Không thể gửi tin nhắn");
     } finally {
       setIsSending(false);
     }
@@ -324,131 +333,213 @@ export function ChatPanel({
       router.push("/chat");
       return;
     }
-    setIsOpen((prev) => !prev);
+    setIsOpen((current) => !current);
   };
 
-  const handleSelectRoom = (roomId: string) => {
+  const handleExitFullPage = () => {
+    if (typeof window !== "undefined" && window.history.length > 1) {
+      router.back();
+    } else {
+      router.push("/dashboard");
+    }
+  };
+
+  const handleHeaderBack = () => {
+    if (fullPage && isNarrowMobile && !showMobileRooms) {
+      setShowMobileRooms(true);
+      return;
+    }
+    handleExitFullPage();
+  };
+
+  const selectRoom = (roomId: string) => {
     setSelectedRoomId(roomId);
-    setShowMobileRooms(false);
+    if (fullPage && window.matchMedia("(max-width: 640px)").matches) {
+      setShowMobileRooms(false);
+    }
   };
 
-  const totalUnread = Object.values(unreadCounts).reduce((sum, count) => sum + count, 0);
-
+  const totalUnread = Object.values(unreadCounts).reduce((sum, n) => sum + n, 0);
 
   return (
-    <aside
-      className={`${styles.container} ${isOpen && !fullPage ? styles.containerOpen : ""} ${fullPage ? styles.fullPage : ""}`}
-    >
+    <aside className={`${styles.container} ${fullPage ? styles.fullPage : ""}`}>
       {!fullPage && (
         <button
           type="button"
-          className={styles.toggle}
+          className={`${styles.toggle} ${isOpen ? styles.toggleActive : ""}`}
           onClick={handleToggle}
-          aria-label={isOpen ? "Đóng chat" : "Mở chat"}
-          title="Chat"
+          aria-expanded={isOpen}
+          aria-controls="chat-panel"
+          aria-label={isOpen ? "Thu gọn trò chuyện" : "Mở trò chuyện"}
+          title={isOpen ? "Thu gọn trò chuyện" : "Mở trò chuyện"}
         >
-          <svg viewBox="0 0 24 24">
-            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9.8 9.8 0 0 1-4.2-1.1L3 20l1.3-4.2A8.2 8.2 0 0 1 3 11.5 8.5 8.5 0 0 1 12 3a8.5 8.5 0 0 1 9 8.5Z" />
+            <path d="M8 11.5h.01M12 11.5h.01M16 11.5h.01" />
           </svg>
           {totalUnread > 0 && (
-            <span className={styles.toggleBadge}>
-              {totalUnread > 99 ? "99+" : totalUnread}
-            </span>
+            <span className={styles.badge}>{totalUnread > 99 ? "99+" : totalUnread}</span>
           )}
         </button>
       )}
 
-      {(isOpen || fullPage) && (
-        <section className={styles.panel}>
-          {!fullPage && <button type="button" className={styles.backdrop} onClick={() => setIsOpen(false)} />}
+      {isOpen && !fullPage && (
+        <button
+          type="button"
+          className={styles.backdrop}
+          onClick={() => setIsOpen(false)}
+          aria-label="Đóng khung trò chuyện"
+        />
+      )}
 
-          <div className={styles.panelHeader}>
-            <div>
-              <strong>💬 Chat</strong>
-              <p>
-                {isConnected ? "Đã kết nối" : connectionError || "Đang kết nối…"}
-                {" · "}
-                <span className={isConnected ? styles.online : styles.offline} />
-              </p>
+      {isOpen && (
+        <section id="chat-panel" className={styles.panel} aria-label="Trò chuyện nhóm">
+          <header className={styles.panelHeader}>
+            <div className={styles.headerLeftGroup}>
+              {fullPage && (
+                <button
+                  type="button"
+                  className={styles.headerIconBtn}
+                  onClick={handleHeaderBack}
+                  aria-label={
+                    isNarrowMobile && !showMobileRooms
+                      ? "Quay lại danh sách nhóm chat"
+                      : "Quay lại bảng điều khiển"
+                  }
+                  title={
+                    isNarrowMobile && !showMobileRooms
+                      ? "Danh sách nhóm"
+                      : "Quay lại"
+                  }
+                >
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M19 12H5" />
+                    <path d="m12 19-7-7 7-7" />
+                  </svg>
+                </button>
+              )}
+
+              <div className={styles.headerTitleBlock}>
+                <strong>
+                  {fullPage && isNarrowMobile && !showMobileRooms && selectedRoom
+                    ? selectedRoom.name
+                    : "Trò chuyện nhóm"}
+                </strong>
+                <p className={styles.statusLine}>
+                  <span className={isConnected ? styles.onlineDot : styles.offlineDot} />
+                  <span>
+                    {fullPage && isNarrowMobile && !showMobileRooms && selectedRoom
+                      ? `${selectedRoom.memberCount} thành viên`
+                      : isConnected
+                        ? "Đang kết nối trực tuyến"
+                        : connectionError
+                          ? "Mất kết nối tức thì"
+                          : "Đang kết nối…"}
+                  </span>
+                </p>
+              </div>
             </div>
+
             {!fullPage && (
-              <button type="button" onClick={() => setIsOpen(false)} aria-label="Đóng chat">×</button>
+              <button
+                type="button"
+                className={styles.headerIconBtn}
+                onClick={() => setIsOpen(false)}
+                aria-label="Đóng khung trò chuyện"
+                title="Đóng"
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M18 6 6 18" />
+                  <path d="m6 6 12 12" />
+                </svg>
+              </button>
             )}
-          </div>
+          </header>
 
           {error && <p className={styles.error}>{error}</p>}
+          {connectionError && (
+            <p className={styles.error}>Kết nối trò chuyện tạm gián đoạn: {connectionError}</p>
+          )}
 
           <div className={styles.content}>
             <nav
-              className={styles.roomList}
-              style={fullPage && !showMobileRooms ? { display: "none" } : undefined}
+              className={`${styles.roomList} ${fullPage && !showMobileRooms ? styles.mobileHidden : ""}`}
+              aria-label="Danh sách nhóm chat"
             >
-              {rooms.length === 0 && <p className={styles.empty}>Chưa có cuộc trò chuyện nào.</p>}
-              {rooms.map((room) => {
-                const isActive = room.id === selectedRoomId;
-                const unread = unreadCounts[room.id] || 0;
-                const preview = room.lastMessage
-                  ? `${room.lastMessage.senderName || "Thành viên"}: ${room.lastMessage.content}`
-                  : "Chưa có tin nhắn";
-                return (
-                  <button
-                    key={room.id}
-                    type="button"
-                    className={isActive ? styles.roomActive : styles.room}
-                    onClick={() => handleSelectRoom(room.id)}
-                  >
-                    <div className={styles.roomHeader}>
-                      <strong>{room.name}</strong>
-                      {unread > 0 && (
-                        <span className={styles.roomBadge}>
-                          {unread > 99 ? "99+" : unread}
-                        </span>
-                      )}
-                    </div>
-                    <span>{preview}</span>
-                  </button>
-                );
-              })}
-            </nav>
+              {rooms.length === 0 ? (
+                <p className={styles.empty}>Chưa có cuộc trò chuyện nào.</p>
+              ) : (
+                rooms.map((room) => {
+                  const roomUnread = unreadCounts[room.id] || 0;
+                  const isRoomSelected =
+                    room.id === selectedRoomId &&
+                    (!fullPage || !isNarrowMobile || !showMobileRooms);
+                  const preview = room.lastMessage
+                    ? `${room.lastMessage.senderName || "Thành viên"}: ${room.lastMessage.content}`
+                    : `${room.memberCount} thành viên`;
+                  const initial = (room.name.trim().charAt(0) || "N").toUpperCase();
 
+                  return (
+                    <button
+                      type="button"
+                      key={room.id}
+                      className={isRoomSelected ? styles.roomActive : styles.room}
+                      onClick={() => selectRoom(room.id)}
+                    >
+                      <span className={styles.roomAvatar} aria-hidden="true">
+                        {initial}
+                      </span>
+                      <div className={styles.roomBody}>
+                        <div className={styles.roomHeader}>
+                          <strong className={roomUnread > 0 ? styles.roomNameUnread : undefined}>
+                            {room.name}
+                          </strong>
+                          {roomUnread > 0 && (
+                            <span className={styles.roomBadge}>
+                              {roomUnread > 99 ? "99+" : roomUnread}
+                            </span>
+                          )}
+                        </div>
+                        <span className={roomUnread > 0 ? styles.roomPreviewUnread : undefined}>
+                          {preview}
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })
+              )}
+            </nav>
 
             <div
               className={`${styles.conversation} ${fullPage && showMobileRooms ? styles.mobileHidden : ""}`}
             >
               {selectedRoom ? (
                 <>
-                  <div className={styles.conversationHeader}>
-                    {fullPage && (
-                      <button
-                        type="button"
-                        className={styles.backButton}
-                        onClick={() => setShowMobileRooms(true)}
-                        aria-label="Quay lại danh sách"
-                      >
-                        ←
-                      </button>
-                    )}
-                    <strong>{selectedRoom.name}</strong>
-                    <span>{selectedRoom.memberCount} thành viên</span>
-                  </div>
+                  {!(fullPage && isNarrowMobile) && (
+                    <div className={styles.conversationHeader}>
+                      <strong>{selectedRoom.name}</strong>
+                      <span>{selectedRoom.memberCount} thành viên</span>
+                    </div>
+                  )}
                   <div className={styles.messages}>
                     {isLoading ? (
                       <p className={styles.empty}>Đang tải tin nhắn…</p>
                     ) : messages.length === 0 ? (
-                      <p className={styles.empty}>Bắt đầu cuộc trò chuyện.</p>
+                      <p className={styles.empty}>Hãy bắt đầu cuộc trò chuyện.</p>
                     ) : (
                       (() => {
-                        // Compute "đã xem" label only for the LAST message in the room.
-                        // If someone has read the last message, they've seen everything above it.
                         const lastMessage = messages[messages.length - 1];
-                        const lastSeenLabel =
-                          lastMessage?.readBy
-                            ? formatSeenLabel(lastMessage.readBy, lastMessage.senderId, currentUserId)
-                            : null;
+                        const lastSeenLabel = lastMessage?.readBy
+                          ? formatSeenLabel(lastMessage.readBy, lastMessage.senderId, currentUserId)
+                          : null;
 
                         return messages.map((message, index) => {
                           const isOwnMessage = message.senderId === currentUserId;
+                          const prevMessage = index > 0 ? messages[index - 1] : undefined;
+                          const showSenderName =
+                            !isOwnMessage && prevMessage?.senderId !== message.senderId;
                           const isLast = index === messages.length - 1;
+
                           return (
                             <div key={message.id}>
                               <div
@@ -459,12 +550,14 @@ export function ChatPanel({
                                   aria-label={
                                     isOwnMessage
                                       ? "Tin nhắn của bạn"
-                                      : `Tin nhắn từ ${message.senderName || "thành viên"}`
+                                      : `Tin nhắn từ ${message.senderName || "thành viên nhóm"}`
                                   }
                                 >
-                                  <strong className={styles.senderName}>
-                                    {isOwnMessage ? "Bạn" : message.senderName || "Thành viên"}
-                                  </strong>
+                                  {showSenderName && (
+                                    <strong className={styles.senderName}>
+                                      {message.senderName || "Thành viên nhóm"}
+                                    </strong>
+                                  )}
                                   <p>{message.content}</p>
                                   <time>{formatTime(message.createdAt)}</time>
                                 </article>
@@ -477,13 +570,13 @@ export function ChatPanel({
                         });
                       })()
                     )}
-                    {typingLabel && <p className={styles.typing}>{typingLabel} đang gõ…</p>}
+                    {typingLabel && <p className={styles.typing}>{typingLabel} đang nhập…</p>}
                     <div ref={bottomRef} />
                   </div>
                   <form className={styles.composer} onSubmit={handleSend}>
                     <input
                       value={draft}
-                      onChange={(e) => handleDraftChange(e.target.value)}
+                      onChange={(event) => handleDraftChange(event.target.value)}
                       onBlur={stopTyping}
                       placeholder="Nhập tin nhắn…"
                       maxLength={4000}
@@ -495,7 +588,7 @@ export function ChatPanel({
                   </form>
                 </>
               ) : (
-                <p className={styles.empty}>Chọn một cuộc trò chuyện.</p>
+                <p className={styles.empty}>Chọn một nhóm để trò chuyện.</p>
               )}
             </div>
           </div>
@@ -504,4 +597,3 @@ export function ChatPanel({
     </aside>
   );
 }
-

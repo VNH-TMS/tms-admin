@@ -1,124 +1,116 @@
 .overlay {
   position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background-color: rgba(0, 0, 0, 0.5);
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(2px);
   display: flex;
   align-items: center;
   justify-content: center;
+  padding: 1rem;
   z-index: 1000;
-  animation: fadeIn 0.2s ease;
-}
-
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
 }
 
 .dialog {
-  background: white;
-  border-radius: 12px;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
-  max-width: 400px;
-  width: 90%;
-  padding: 32px 24px;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 16px;
+  box-shadow: 0 20px 48px rgba(15, 23, 42, 0.18);
+  max-width: 420px;
+  width: 100%;
+  padding: 1.6rem 1.5rem;
   text-align: center;
-  animation: slideUp 0.3s ease;
 }
 
-@keyframes slideUp {
-  from {
-    transform: translateY(20px);
-    opacity: 0;
-  }
-  to {
-    transform: translateY(0);
-    opacity: 1;
-  }
-}
-
-.iconContainer {
-  margin-bottom: 16px;
-}
-
-.warningIcon {
-  font-size: 48px;
-  display: inline-block;
+.iconCircle {
+  width: 46px;
+  height: 46px;
+  margin: 0 auto 0.9rem;
+  border-radius: 12px;
+  background: #FEF2F2;
+  border: 1px solid #FECACA;
+  color: #DC2626;
+  display: grid;
+  place-items: center;
 }
 
 .dialog h2 {
-  margin: 16px 0 12px;
-  font-size: 20px;
-  font-weight: 600;
-  color: #1a1a1a;
+  margin: 0 0 0.5rem;
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: #0F172A;
+  letter-spacing: -0.01em;
 }
 
 .dialog p {
-  margin: 12px 0 20px;
-  color: #666;
-  font-size: 14px;
+  margin: 0 0 1.3rem;
+  color: #475569;
+  font-size: 0.88rem;
   line-height: 1.6;
 }
 
 .dialog strong {
-  color: #1a1a1a;
+  color: #0F172A;
   font-weight: 600;
 }
 
 .error {
-  background-color: #fee;
-  border-left: 4px solid #f44;
-  color: #c33;
-  padding: 12px;
-  margin: 16px 0;
-  border-radius: 4px;
-  font-size: 13px;
+  background: #FEF2F2;
+  border: 1px solid #FECACA;
+  color: #B91C1C;
+  padding: 0.7rem 0.85rem;
+  margin-bottom: 1rem;
+  border-radius: 8px;
+  font-size: 0.82rem;
   text-align: left;
 }
 
 .actions {
   display: flex;
-  gap: 12px;
+  gap: 0.65rem;
   justify-content: center;
 }
 
 .cancelBtn,
 .deleteBtn {
-  padding: 10px 24px;
-  border-radius: 6px;
-  border: none;
+  flex: 1;
+  min-height: 40px;
+  padding: 0 1rem;
+  border-radius: 8px;
   font-weight: 600;
   cursor: pointer;
-  font-size: 14px;
-  transition: all 0.2s;
-  min-width: 120px;
+  font-size: 0.86rem;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    box-shadow 150ms ease;
 }
 
 .cancelBtn {
-  background-color: #f0f0f0;
-  color: #333;
-  border: 1px solid #ddd;
+  background: #FFFFFF;
+  color: #334155;
+  border: 1px solid #CBD5E1;
 }
 
 .cancelBtn:hover:not(:disabled) {
-  background-color: #e0e0e0;
+  background: #F8FAFC;
+  border-color: #94A3B8;
 }
 
 .deleteBtn {
-  background-color: #dc3545;
-  color: white;
+  border: 1px solid #DC2626;
+  background: #DC2626;
+  color: #FFFFFF;
 }
 
 .deleteBtn:hover:not(:disabled) {
-  background-color: #c82333;
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(220, 53, 69, 0.3);
+  background: #B91C1C;
+  border-color: #B91C1C;
+}
+
+.cancelBtn:focus-visible,
+.deleteBtn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.25);
 }
 
 .cancelBtn:disabled,
@@ -128,17 +120,12 @@
 }
 
 @media (max-width: 500px) {
-  .dialog {
-    max-width: calc(100% - 32px);
-    padding: 24px 16px;
-  }
-
   .actions {
-    flex-direction: column;
+    flex-direction: column-reverse;
   }
 
   .cancelBtn,
   .deleteBtn {
-    width: 100%;
+    min-height: 44px;
   }
 }

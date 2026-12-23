@@ -1,188 +1,222 @@
 .overlay {
   position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background-color: rgba(0, 0, 0, 0.5);
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(2px);
   display: flex;
   align-items: center;
   justify-content: center;
+  padding: 1rem;
   z-index: 1000;
-  animation: fadeIn 0.2s ease;
-}
-
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
 }
 
 .modal {
-  background: white;
-  border-radius: 12px;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
-  max-width: 500px;
-  width: 90%;
-  max-height: 90vh;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 16px;
+  box-shadow: 0 20px 48px rgba(15, 23, 42, 0.18);
+  max-width: 480px;
+  width: 100%;
+  max-height: 92vh;
   overflow-y: auto;
-  animation: slideUp 0.3s ease;
-}
-
-@keyframes slideUp {
-  from {
-    transform: translateY(20px);
-    opacity: 0;
-  }
-  to {
-    transform: translateY(0);
-    opacity: 1;
-  }
 }
 
 .header {
   display: flex;
   justify-content: space-between;
-  align-items: center;
-  padding: 24px;
-  border-bottom: 1px solid #e0e0e0;
-  background: #f9f9f9;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 1.15rem 1.35rem;
+  border-bottom: 1px solid #E2E8F0;
+  background: #F8FAFC;
 }
 
 .header h2 {
   margin: 0;
-  font-size: 20px;
-  font-weight: 600;
-  color: #1a1a1a;
+  font-size: 1.08rem;
+  font-weight: 700;
+  color: #0F172A;
+  letter-spacing: -0.01em;
+}
+
+.subHandle {
+  margin-top: 2px;
+  font-family: var(--tms-font-mono);
+  font-size: 0.76rem;
+  color: #64748B;
 }
 
 .closeBtn {
-  background: none;
-  border: none;
-  font-size: 24px;
-  cursor: pointer;
-  color: #999;
-  padding: 0;
-  width: 32px;
-  height: 32px;
-  display: flex;
+  width: 34px;
+  height: 34px;
+  border: 1px solid #E2E8F0;
+  border-radius: 8px;
+  background: #FFFFFF;
+  color: #475569;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 6px;
-  transition: all 0.2s;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 140ms ease, color 140ms ease;
 }
 
 .closeBtn:hover {
-  background-color: #f0f0f0;
-  color: #333;
+  background: #F1F5F9;
+  color: #0F172A;
+}
+
+.closeBtn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(13, 148, 136, 0.3);
 }
 
 .error {
-  background-color: #fee;
-  border-left: 4px solid #f44;
-  color: #c33;
-  padding: 12px 16px;
-  margin: 16px;
-  border-radius: 4px;
-  font-size: 14px;
+  background: #FEF2F2;
+  border: 1px solid #FECACA;
+  color: #B91C1C;
+  padding: 0.75rem 0.9rem;
+  margin: 1rem 1.35rem 0;
+  border-radius: 8px;
+  font-size: 0.85rem;
+  line-height: 1.5;
 }
 
 .form {
-  padding: 24px;
+  padding: 1.35rem;
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 1rem;
+}
+
+.splitRow {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem;
 }
 
 .formGroup {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 0.38rem;
 }
 
 .formGroup label {
   font-weight: 600;
-  color: #333;
-  font-size: 14px;
+  color: #334155;
+  font-size: 0.84rem;
 }
 
 .formGroup input[type="text"],
 .formGroup input[type="email"] {
-  padding: 10px 12px;
-  border: 1px solid #ddd;
-  border-radius: 6px;
-  font-size: 14px;
-  transition: border-color 0.2s;
+  min-height: 40px;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid #CBD5E1;
+  border-radius: 8px;
+  font-size: 0.9rem;
+  color: #0F172A;
+  background: #FFFFFF;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.formGroup input[type="text"]::placeholder,
+.formGroup input[type="email"]::placeholder {
+  color: #94A3B8;
 }
 
 .formGroup input[type="text"]:focus,
 .formGroup input[type="email"]:focus {
   outline: none;
-  border-color: #0066cc;
-  box-shadow: 0 0 0 3px rgba(0, 102, 204, 0.1);
+  border-color: #0D9488;
+  box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.14);
 }
 
-.checkboxLabel {
+.statusToggleCard {
   display: flex;
-  align-items: center;
-  gap: 8px;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.85rem 0.95rem;
+  border-radius: 10px;
+  border: 1px solid #E2E8F0;
+  background: #F8FAFC;
   cursor: pointer;
-  font-weight: normal;
-  padding: 8px 0;
 }
 
-.checkboxLabel input[type="checkbox"] {
-  cursor: pointer;
+.statusToggleCard input[type="checkbox"] {
+  margin-top: 2px;
   width: 18px;
   height: 18px;
+  accent-color: #0D9488;
+  cursor: pointer;
+  flex-shrink: 0;
 }
 
-.checkboxLabel span {
-  font-size: 14px;
-  color: #333;
-  font-weight: 500;
+.statusToggleText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.statusToggleText strong {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: #0F172A;
+}
+
+.statusToggleText span {
+  font-size: 0.78rem;
+  color: #64748B;
+  line-height: 1.45;
 }
 
 .actions {
   display: flex;
-  gap: 12px;
+  gap: 0.65rem;
   justify-content: flex-end;
-  padding-top: 12px;
-  border-top: 1px solid #e0e0e0;
+  padding-top: 0.85rem;
+  border-top: 1px solid #E2E8F0;
 }
 
 .cancelBtn,
 .saveBtn {
-  padding: 10px 20px;
-  border-radius: 6px;
-  border: none;
+  min-height: 40px;
+  padding: 0 1.15rem;
+  border-radius: 8px;
   font-weight: 600;
   cursor: pointer;
-  font-size: 14px;
-  transition: all 0.2s;
+  font-size: 0.86rem;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    box-shadow 150ms ease;
 }
 
 .cancelBtn {
-  background-color: #f0f0f0;
-  color: #333;
-  border: 1px solid #ddd;
+  background: #FFFFFF;
+  color: #334155;
+  border: 1px solid #CBD5E1;
 }
 
 .cancelBtn:hover:not(:disabled) {
-  background-color: #e0e0e0;
+  background: #F8FAFC;
+  border-color: #94A3B8;
 }
 
 .saveBtn {
-  background: linear-gradient(135deg, #0066cc, #0052a3);
-  color: white;
+  border: 1px solid #0D9488;
+  background: #0D9488;
+  color: #FFFFFF;
 }
 
 .saveBtn:hover:not(:disabled) {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 102, 204, 0.3);
+  background: #0F766E;
+  border-color: #0F766E;
+}
+
+.cancelBtn:focus-visible,
+.saveBtn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.25);
 }
 
 .cancelBtn:disabled,
@@ -192,12 +226,14 @@
 }
 
 @media (max-width: 600px) {
-  .modal {
-    max-width: calc(100% - 32px);
+  .splitRow {
+    grid-template-columns: 1fr;
   }
 
-  .form {
-    padding: 16px;
+  .formGroup input[type="text"],
+  .formGroup input[type="email"] {
+    min-height: 44px;
+    font-size: 16px;
   }
 
   .actions {
@@ -207,5 +243,6 @@
   .cancelBtn,
   .saveBtn {
     width: 100%;
+    min-height: 44px;
   }
 }

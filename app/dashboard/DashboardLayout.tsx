@@ -8,38 +8,37 @@ interface DashboardLayoutProps {
   children: ReactNode;
 }
 
-function getAdminUserName(): string {
-  const tokenNames = ["tms_admin_id_token", "tms_admin_access_token"];
-
-  for (const name of tokenNames) {
-    const tokenCookie = document.cookie
-      .split("; ")
-      .find((cookie) => cookie.startsWith(`${name}=`));
-    if (!tokenCookie) continue;
-
-    try {
-      const token = tokenCookie.split("=").slice(1).join("=");
-      const parts = token.split(".");
-      if (parts.length >= 2 && parts[1]) {
-        const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
-        const payload = JSON.parse(atob(base64));
-        const userName = payload.preferred_username || payload.name || payload.given_name;
-        if (userName) return userName;
-      }
-    } catch {
-      // ignore parse errors
-    }
-  }
-
-  return "Admin";
-}
-
 export default function DashboardLayout({ children }: DashboardLayoutProps) {
   const [isLoggingOut, setIsLoggingOut] = useState(false);
-  const [userName, setUserName] = useState("Admin");
+  const [userName, setUserName] = useState("Quản trị viên");
+  const [healthOk, setHealthOk] = useState(true);
 
   useEffect(() => {
-    setUserName(getAdminUserName());
+    let mounted = true;
+
+    void fetch("/api/auth/me", { cache: "no-store" })
+      .then(async (res) => {
+        if (!res.ok) return null;
+        return res.json() as Promise<{ id?: string; username?: string }>;
+      })
+      .then((data) => {
+        if (mounted && data?.username) {
+          setUserName(data.username);
+        }
+      })
+      .catch(() => {});
+
+    void fetch("/api/health", { cache: "no-store" })
+      .then((res) => {
+        if (mounted) setHealthOk(res.ok);
+      })
+      .catch(() => {
+        if (mounted) setHealthOk(false);
+      });
+
+    return () => {
+      mounted = false;
+    };
   }, []);
 
   const handleLogout = async () => {
@@ -51,69 +50,168 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
       }
     } catch (err) {
       console.error("Logout failed:", err);
-      alert("Failed to logout");
     } finally {
       setIsLoggingOut(false);
     }
   };
 
+  const avatarInitial = (userName.trim().charAt(0) || "A").toUpperCase();
+
   return (
     <div className={styles.wrapper}>
-      {/* Header */}
+      {/* Desktop & Tablet Top App Bar */}
       <header className={styles.header}>
         <div className={styles.headerContent}>
           <div className={styles.headerLeft}>
-            <div className={styles.logo}>TMS</div>
-            <h1>Admin Dashboard</h1>
+            <div className={styles.brand}>
+              <div className={styles.logo}>VNH</div>
+              <span className={styles.brandTitle}>VNH-TMS</span>
+              <span className={styles.adminBadge}>ADMIN</span>
+            </div>
+
+            <span className={styles.headerDivider} aria-hidden="true" />
+
+            <nav className={styles.navTabs} aria-label="Điều hướng quản trị">
+              <span className={`${styles.navTab} ${styles.navTabActive}`} aria-current="page">
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                  <circle cx="9" cy="7" r="4" />
+                  <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                  <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                </svg>
+                <span>Người dùng &amp; Phân quyền</span>
+              </span>
+
+              <a
+                href="https://app.clound.io.vn/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className={styles.navTab}
+                title="Mở ứng dụng làm việc nhân sự VNH-TMS"
+              >
+                <span>Cổng Nhân sự</span>
+                <svg
+                  width="13"
+                  height="13"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M7 17 17 7" />
+                  <path d="M7 7h10v10" />
+                </svg>
+              </a>
+            </nav>
           </div>
 
-          {/* Realtime actions */}
-          <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: "12px" }}>
+          <div className={styles.desktopActions}>
+            <div
+              className={styles.healthPill}
+              title={healthOk ? "Dịch vụ Admin hoạt động bình thường" : "Kiểm tra kết nối dịch vụ"}
+            >
+              <span
+                className={healthOk ? styles.healthDotOk : styles.healthDotWarn}
+                aria-hidden="true"
+              />
+              <span className={styles.healthText}>
+                {healthOk ? "Hệ thống trực tuyến" : "Kiểm tra kết nối"}
+              </span>
+            </div>
+
             <ChatPanel userName={userName} />
-          </div>
 
+            <div className={styles.userPill} title={`Quản trị viên: ${userName}`}>
+              <span className={styles.userAvatar} aria-hidden="true">
+                {avatarInitial}
+              </span>
+              <span className={styles.userGreeting}>{userName}</span>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleLogout}
+              disabled={isLoggingOut}
+              className={styles.logoutBtn}
+              title="Đăng xuất"
+              aria-label="Đăng xuất khỏi cổng quản trị"
+            >
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                <polyline points="16 17 21 12 16 7" />
+                <line x1="21" y1="12" x2="9" y2="12" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Mobile Top Bar (<= 768px) */}
+      <header className={styles.mobileTopBar}>
+        <div className={styles.mobileBrand}>
+          <div className={styles.logo}>VNH</div>
+          <span className={styles.mobileTitle}>TMS Admin</span>
+        </div>
+
+        <div className={styles.mobileActions}>
+          <ChatPanel userName={userName} />
+          <span className={styles.mobileAvatar} title={userName}>
+            {avatarInitial}
+          </span>
           <button
+            type="button"
             onClick={handleLogout}
             disabled={isLoggingOut}
             className={styles.logoutBtn}
-            title="Sign Out"
+            title="Đăng xuất"
+            aria-label="Đăng xuất khỏi cổng quản trị"
           >
             <svg
-              width="20"
-              height="20"
+              width="18"
+              height="18"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
               strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
             >
-              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
-              <polyline points="16 17 21 12 16 7"></polyline>
-              <line x1="21" y1="12" x2="9" y2="12"></line>
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+              <polyline points="16 17 21 12 16 7" />
+              <line x1="21" y1="12" x2="9" y2="12" />
             </svg>
           </button>
         </div>
       </header>
 
-      {/* Body */}
-      <main className={styles.body}>{children}</main>
-
-      {/* Footer */}
-      <footer className={styles.footer}>
-        <div className={styles.footerContent}>
-          <p>© 2026 Task Management System. All rights reserved.</p>
-          <div className={styles.footerLinks}>
-            <a href="#" target="_blank" rel="noopener noreferrer">
-              Documentation
-            </a>
-            <a href="#" target="_blank" rel="noopener noreferrer">
-              Support
-            </a>
-            <a href="#" target="_blank" rel="noopener noreferrer">
-              Settings
-            </a>
-          </div>
-        </div>
-      </footer>
+      {/* Main Content */}
+      <main className={styles.body}>
+        <div className={styles.contentContainer}>{children}</div>
+      </main>
     </div>
   );
 }
