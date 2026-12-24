@@ -1,7 +1,7 @@
 .overlay {
   position: fixed;
   inset: 0;
-  background: rgba(15, 23, 42, 0.45);
+  background: rgba(2, 6, 23, 0.58);
   backdrop-filter: blur(2px);
   display: flex;
   align-items: center;
@@ -11,10 +11,10 @@
 }
 
 .modal {
-  background: #FFFFFF;
-  border: 1px solid #E2E8F0;
+  background: var(--tms-surface);
+  border: 1px solid var(--tms-border);
   border-radius: 16px;
-  box-shadow: 0 20px 48px rgba(15, 23, 42, 0.18);
+  box-shadow: var(--tms-shadow-lg);
   max-width: 480px;
   width: 100%;
   max-height: 92vh;
@@ -27,15 +27,15 @@
   align-items: flex-start;
   gap: 0.75rem;
   padding: 1.15rem 1.35rem;
-  border-bottom: 1px solid #E2E8F0;
-  background: #F8FAFC;
+  border-bottom: 1px solid var(--tms-border);
+  background: var(--tms-surface-subtle);
 }
 
 .header h2 {
   margin: 0;
   font-size: 1.08rem;
   font-weight: 700;
-  color: #0F172A;
+  color: var(--tms-text);
   letter-spacing: -0.01em;
 }
 
@@ -43,16 +43,16 @@
   margin-top: 2px;
   font-family: var(--tms-font-mono);
   font-size: 0.76rem;
-  color: #64748B;
+  color: var(--tms-text-muted);
 }
 
 .closeBtn {
   width: 34px;
   height: 34px;
-  border: 1px solid #E2E8F0;
+  border: 1px solid var(--tms-border);
   border-radius: 8px;
-  background: #FFFFFF;
-  color: #475569;
+  background: var(--tms-surface);
+  color: var(--tms-text-secondary);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -62,19 +62,19 @@
 }
 
 .closeBtn:hover {
-  background: #F1F5F9;
-  color: #0F172A;
+  background: var(--tms-surface-muted);
+  color: var(--tms-text);
 }
 
 .closeBtn:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 2px rgba(13, 148, 136, 0.3);
+  box-shadow: 0 0 0 2px rgba(20, 184, 166, 0.3);
 }
 
 .error {
-  background: #FEF2F2;
-  border: 1px solid #FECACA;
-  color: #B91C1C;
+  background: var(--tms-danger-soft);
+  border: 1px solid var(--tms-danger-border);
+  color: var(--tms-danger-text);
   padding: 0.75rem 0.9rem;
   margin: 1rem 1.35rem 0;
   border-radius: 8px;
@@ -103,7 +103,7 @@
 
 .formGroup label {
   font-weight: 600;
-  color: #334155;
+  color: var(--tms-text-body);
   font-size: 0.84rem;
 }
 
@@ -113,11 +113,11 @@
 .formGroup select {
   min-height: 40px;
   padding: 0.55rem 0.75rem;
-  border: 1px solid #CBD5E1;
+  border: 1px solid var(--tms-border-strong);
   border-radius: 8px;
   font-size: 0.9rem;
-  color: #0F172A;
-  background: #FFFFFF;
+  color: var(--tms-text);
+  background: var(--tms-input-bg);
   font-family: inherit;
   transition: border-color 150ms ease, box-shadow 150ms ease;
 }
@@ -125,7 +125,7 @@
 .formGroup input[type="text"]::placeholder,
 .formGroup input[type="email"]::placeholder,
 .formGroup input[type="password"]::placeholder {
-  color: #94A3B8;
+  color: var(--tms-text-placeholder);
 }
 
 .formGroup input[type="text"]:focus,
@@ -133,13 +133,13 @@
 .formGroup input[type="password"]:focus,
 .formGroup select:focus {
   outline: none;
-  border-color: #0D9488;
-  box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.14);
+  border-color: var(--tms-primary);
+  box-shadow: 0 0 0 3px rgba(20, 184, 166, 0.16);
 }
 
 .fieldHint {
   font-size: 0.76rem;
-  color: #64748B;
+  color: var(--tms-text-muted);
   line-height: 1.4;
 }
 
@@ -149,8 +149,8 @@
   gap: 0.75rem;
   padding: 0.85rem 0.95rem;
   border-radius: 10px;
-  border: 1px solid #E2E8F0;
-  background: #F8FAFC;
+  border: 1px solid var(--tms-border);
+  background: var(--tms-surface-subtle);
   cursor: pointer;
 }
 
@@ -172,12 +172,12 @@
 .statusToggleText strong {
   font-size: 0.86rem;
   font-weight: 600;
-  color: #0F172A;
+  color: var(--tms-text);
 }
 
 .statusToggleText span {
   font-size: 0.78rem;
-  color: #64748B;
+  color: var(--tms-text-muted);
   line-height: 1.45;
 }
 
@@ -186,7 +186,7 @@
   gap: 0.65rem;
   justify-content: flex-end;
   padding-top: 0.85rem;
-  border-top: 1px solid #E2E8F0;
+  border-top: 1px solid var(--tms-border);
 }
 
 .cancelBtn,
@@ -204,14 +204,14 @@
 }
 
 .cancelBtn {
-  background: #FFFFFF;
-  color: #334155;
-  border: 1px solid #CBD5E1;
+  background: var(--tms-surface);
+  color: var(--tms-text-body);
+  border: 1px solid var(--tms-border-strong);
 }
 
 .cancelBtn:hover:not(:disabled) {
-  background: #F8FAFC;
-  border-color: #94A3B8;
+  background: var(--tms-surface-subtle);
+  border-color: var(--tms-text-muted);
 }
 
 .saveBtn {
@@ -228,7 +228,7 @@
 .cancelBtn:focus-visible,
 .saveBtn:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.25);
+  box-shadow: 0 0 0 3px rgba(20, 184, 166, 0.25);
 }
 
 .cancelBtn:disabled,

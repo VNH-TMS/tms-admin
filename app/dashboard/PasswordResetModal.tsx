@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { User } from "@/lib/services/userService";
+import { useThemeLocale } from "@/app/components/ThemeLocaleContext";
 import styles from "./UserEditModal.module.css";
 
 interface PasswordResetModalProps {
@@ -20,6 +21,7 @@ export default function PasswordResetModal({
   onClose,
   onReset,
 }: PasswordResetModalProps) {
+  const { t } = useThemeLocale();
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [temporary, setTemporary] = useState(false);
@@ -49,11 +51,21 @@ export default function PasswordResetModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (newPassword.length < 6) {
-      setError("Mật khẩu mới phải có ít nhất 6 ký tự");
+      setError(
+        t(
+          "Mật khẩu mới phải có ít nhất 6 ký tự",
+          "New password must be at least 6 characters",
+        ),
+      );
       return;
     }
     if (newPassword !== confirmPassword) {
-      setError("Mật khẩu xác nhận không trùng khớp");
+      setError(
+        t(
+          "Mật khẩu xác nhận không trùng khớp",
+          "Password confirmation does not match",
+        ),
+      );
       return;
     }
 
@@ -63,7 +75,9 @@ export default function PasswordResetModal({
       await onReset(user.id, { newPassword, temporary });
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Không thể đặt lại mật khẩu",
+        err instanceof Error
+          ? err.message
+          : t("Không thể đặt lại mật khẩu", "Unable to reset password"),
       );
     } finally {
       setLoading(false);
@@ -81,7 +95,9 @@ export default function PasswordResetModal({
       >
         <div className={styles.header}>
           <div>
-            <h2 id="reset-pw-modal-title">Đặt lại mật khẩu</h2>
+            <h2 id="reset-pw-modal-title">
+              {t("Đặt lại mật khẩu", "Reset Password")}
+            </h2>
             <p className={styles.subHandle}>
               {user.full_name} {user.username ? `(@${user.username})` : ""}
             </p>
@@ -90,7 +106,7 @@ export default function PasswordResetModal({
             type="button"
             className={styles.closeBtn}
             onClick={() => !loading && onClose()}
-            aria-label="Đóng hộp thoại đặt lại mật khẩu"
+            aria-label={t("Đóng hộp thoại đặt lại mật khẩu", "Close dialog")}
           >
             <svg
               width="18"
@@ -114,13 +130,18 @@ export default function PasswordResetModal({
 
         <form onSubmit={handleSubmit} className={styles.form}>
           <div className={styles.formGroup}>
-            <label htmlFor="reset-new-pw">Mật khẩu mới *</label>
+            <label htmlFor="reset-new-pw">
+              {t("Mật khẩu mới *", "New Password *")}
+            </label>
             <input
               type="password"
               id="reset-new-pw"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
-              placeholder="Nhập mật khẩu mới (tối thiểu 6 ký tự)"
+              placeholder={t(
+                "Nhập mật khẩu mới (tối thiểu 6 ký tự)",
+                "Enter new password (min 6 characters)",
+              )}
               required
               minLength={6}
               autoFocus
@@ -128,13 +149,15 @@ export default function PasswordResetModal({
           </div>
 
           <div className={styles.formGroup}>
-            <label htmlFor="reset-confirm-pw">Nhập lại mật khẩu mới *</label>
+            <label htmlFor="reset-confirm-pw">
+              {t("Nhập lại mật khẩu mới *", "Confirm New Password *")}
+            </label>
             <input
               type="password"
               id="reset-confirm-pw"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
-              placeholder="Xác nhận lại mật khẩu"
+              placeholder={t("Xác nhận lại mật khẩu", "Re-enter new password")}
               required
               minLength={6}
             />
@@ -148,9 +171,14 @@ export default function PasswordResetModal({
               onChange={(e) => setTemporary(e.target.checked)}
             />
             <div className={styles.statusToggleText}>
-              <strong>Đặt làm mật khẩu tạm thời</strong>
+              <strong>
+                {t("Đặt làm mật khẩu tạm thời", "Set as temporary password")}
+              </strong>
               <span>
-                Người dùng bắt buộc đổi sang mật khẩu cá nhân ngay ở lần đăng nhập kế tiếp.
+                {t(
+                  "Người dùng bắt buộc đổi sang mật khẩu cá nhân ngay ở lần đăng nhập kế tiếp.",
+                  "The user will be required to set a new personal password on their next sign-in.",
+                )}
               </span>
             </div>
           </label>
@@ -162,10 +190,12 @@ export default function PasswordResetModal({
               className={styles.cancelBtn}
               disabled={loading}
             >
-              Hủy bỏ
+              {t("Hủy bỏ", "Cancel")}
             </button>
             <button type="submit" className={styles.saveBtn} disabled={loading}>
-              {loading ? "Đang cập nhật…" : "Lưu mật khẩu mới"}
+              {loading
+                ? t("Đang cập nhật…", "Updating…")
+                : t("Lưu mật khẩu mới", "Save New Password")}
             </button>
           </div>
         </form>

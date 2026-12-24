@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { createChatMessage, getChatMessages, getChatRooms, markRoomAsRead } from "@/lib/api/chat";
 import { useChatSocket } from "@/lib/hooks/useChatSocket";
 import type { ChatMessage, ChatRoom, ChatTypingEvent, ChatMessagesReadEvent, ReadReceiptUser } from "@/lib/types/chat";
+import { useThemeLocale } from "./ThemeLocaleContext";
 import styles from "./ChatPanel.module.css";
 
 function appendMessage(messages: ChatMessage[], message: ChatMessage): ChatMessage[] {
@@ -50,6 +51,7 @@ export function ChatPanel({
   userName: string;
   fullPage?: boolean;
 }) {
+  const { t } = useThemeLocale();
   const router = useRouter();
   const [isOpen, setIsOpen] = useState(fullPage);
   const [rooms, setRooms] = useState<ChatRoom[]>([]);
@@ -370,8 +372,8 @@ export function ChatPanel({
           onClick={handleToggle}
           aria-expanded={isOpen}
           aria-controls="chat-panel"
-          aria-label={isOpen ? "Thu gọn trò chuyện" : "Mở trò chuyện"}
-          title={isOpen ? "Thu gọn trò chuyện" : "Mở trò chuyện"}
+          aria-label={isOpen ? t("Thu gọn trò chuyện", "Close chat") : t("Mở trò chuyện", "Open chat")}
+          title={isOpen ? t("Thu gọn trò chuyện", "Close chat") : t("Mở trò chuyện", "Open chat")}
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9.8 9.8 0 0 1-4.2-1.1L3 20l1.3-4.2A8.2 8.2 0 0 1 3 11.5 8.5 8.5 0 0 1 12 3a8.5 8.5 0 0 1 9 8.5Z" />
@@ -423,18 +425,18 @@ export function ChatPanel({
                 <strong>
                   {fullPage && isNarrowMobile && !showMobileRooms && selectedRoom
                     ? selectedRoom.name
-                    : "Trò chuyện nhóm"}
+                    : t("Trò chuyện nhóm", "Group Chat")}
                 </strong>
                 <p className={styles.statusLine}>
                   <span className={isConnected ? styles.onlineDot : styles.offlineDot} />
                   <span>
                     {fullPage && isNarrowMobile && !showMobileRooms && selectedRoom
-                      ? `${selectedRoom.memberCount} thành viên`
+                      ? `${selectedRoom.memberCount} ${t("thành viên", "members")}`
                       : isConnected
-                        ? "Đang kết nối trực tuyến"
+                        ? t("Đang kết nối trực tuyến", "Connected live")
                         : connectionError
-                          ? "Mất kết nối tức thì"
-                          : "Đang kết nối…"}
+                          ? t("Mất kết nối tức thì", "Realtime disconnected")
+                          : t("Đang kết nối…", "Connecting…")}
                   </span>
                 </p>
               </div>
@@ -467,7 +469,7 @@ export function ChatPanel({
               aria-label="Danh sách nhóm chat"
             >
               {rooms.length === 0 ? (
-                <p className={styles.empty}>Chưa có cuộc trò chuyện nào.</p>
+                <p className={styles.empty}>{t("Chưa có cuộc trò chuyện nào.", "No chat rooms yet.")}</p>
               ) : (
                 rooms.map((room) => {
                   const roomUnread = unreadCounts[room.id] || 0;
@@ -578,12 +580,12 @@ export function ChatPanel({
                       value={draft}
                       onChange={(event) => handleDraftChange(event.target.value)}
                       onBlur={stopTyping}
-                      placeholder="Nhập tin nhắn…"
+                      placeholder={t("Nhập tin nhắn…", "Type a message…")}
                       maxLength={4000}
                       disabled={isSending}
                     />
                     <button type="submit" disabled={!draft.trim() || isSending}>
-                      Gửi
+                      {t("Gửi", "Send")}
                     </button>
                   </form>
                 </>

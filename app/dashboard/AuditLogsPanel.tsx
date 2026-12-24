@@ -2,40 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AuditEntry, fetchUnifiedAuditLogs } from "@/lib/services/adminService";
+import { useThemeLocale } from "@/app/components/ThemeLocaleContext";
 import styles from "./UsersList.module.css";
 
 type SourceFilter = "all" | "admin" | "workflow" | "sso";
-
-function getSourceBadge(source: AuditEntry["source"]): {
-  label: string;
-  bg: string;
-  color: string;
-  border: string;
-} {
-  switch (source) {
-    case "admin":
-      return {
-        label: "Quản trị",
-        bg: "#F0FDFA",
-        color: "#0F766E",
-        border: "#99F6E4",
-      };
-    case "workflow":
-      return {
-        label: "Nghiệp vụ",
-        bg: "#F0F9FF",
-        color: "#0369A1",
-        border: "#BAE6FD",
-      };
-    case "sso":
-      return {
-        label: "SSO Keycloak",
-        bg: "#F8FAFC",
-        color: "#334155",
-        border: "#CBD5E1",
-      };
-  }
-}
 
 function getSeverityDot(severity: AuditEntry["severity"]): string {
   switch (severity) {
@@ -51,11 +21,40 @@ function getSeverityDot(severity: AuditEntry["severity"]): string {
 }
 
 export default function AuditLogsPanel() {
+  const { locale, t } = useThemeLocale();
   const [entries, setEntries] = useState<AuditEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>("all");
   const [search, setSearch] = useState("");
+
+  const dateLocale = locale === "en" ? "en-GB" : "vi-VN";
+
+  const getSourceBadge = (source: AuditEntry["source"]) => {
+    switch (source) {
+      case "admin":
+        return {
+          label: t("Quản trị", "Admin"),
+          bg: "var(--tms-primary-soft)",
+          color: "var(--tms-primary-text)",
+          border: "var(--tms-primary-border)",
+        };
+      case "workflow":
+        return {
+          label: t("Nghiệp vụ", "Workflow"),
+          bg: "var(--tms-info-soft)",
+          color: "var(--tms-info-text)",
+          border: "var(--tms-info-border)",
+        };
+      case "sso":
+        return {
+          label: "SSO Keycloak",
+          bg: "var(--tms-surface-muted)",
+          color: "var(--tms-text-body)",
+          border: "var(--tms-border-strong)",
+        };
+    }
+  };
 
   const load = useCallback(async () => {
     try {
@@ -65,12 +64,14 @@ export default function AuditLogsPanel() {
       setEntries(res.data || []);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Không thể tải nhật ký kiểm toán",
+        err instanceof Error
+          ? err.message
+          : t("Không thể tải nhật ký kiểm toán", "Unable to load audit logs"),
       );
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     void load();
@@ -102,11 +103,17 @@ export default function AuditLogsPanel() {
     <div className={styles.container}>
       <div className={styles.pageHeader}>
         <div>
-          <p className={styles.pageEyebrow}>MINH BẠCH &amp; TRUY VẾT BẢO MẬT</p>
-          <h1 className={styles.pageTitle}>Nhật ký kiểm toán hệ thống (Audit Log)</h1>
+          <p className={styles.pageEyebrow}>
+            {t("MINH BẠCH & TRUY VẾT BẢO MẬT", "SECURITY TRACEABILITY & AUDIT")}
+          </p>
+          <h1 className={styles.pageTitle}>
+            {t("Nhật ký kiểm toán hệ thống (Audit Log)", "Unified System Audit Log")}
+          </h1>
           <p className={styles.pageSubtitle}>
-            Lưu vết tập trung mọi thao tác quản trị tài khoản, cứu hộ nhóm, phê duyệt công việc và
-            sự kiện xác thực SSO theo trình tự thời gian.
+            {t(
+              "Lưu vết tập trung mọi thao tác quản trị tài khoản, cứu hộ nhóm, phê duyệt công việc và sự kiện xác thực SSO theo trình tự thời gian.",
+              "Chronological audit trail across account administration, group rescues, task approvals, and Keycloak SSO events.",
+            )}
           </p>
         </div>
 
@@ -132,7 +139,11 @@ export default function AuditLogsPanel() {
               <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" />
               <path d="M21 3v5h-5" />
             </svg>
-            <span>{loading ? "Đang tải…" : "Làm mới nhật ký"}</span>
+            <span>
+              {loading
+                ? t("Đang tải…", "Loading…")
+                : t("Làm mới nhật ký", "Refresh Logs")}
+            </span>
           </button>
         </div>
       </div>
@@ -140,10 +151,10 @@ export default function AuditLogsPanel() {
       {error && (
         <div className={styles.errorBanner} role="alert">
           <div>
-            <strong>Lỗi:</strong> {error}
+            <strong>{t("Lỗi:", "Error:")}</strong> {error}
           </div>
           <button type="button" onClick={() => void load()} className={styles.retryBtn}>
-            Thử lại
+            {t("Thử lại", "Retry")}
           </button>
         </div>
       )}
@@ -168,7 +179,10 @@ export default function AuditLogsPanel() {
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Tra cứu theo người thực hiện, hành động, đối tượng hoặc IP…"
+            placeholder={t(
+              "Tra cứu theo người thực hiện, hành động, đối tượng hoặc IP…",
+              "Search by actor, action, target, or IP address…",
+            )}
             className={styles.searchInput}
           />
         </div>
@@ -176,10 +190,22 @@ export default function AuditLogsPanel() {
         <div className={styles.filterChips}>
           {(
             [
-              { id: "all", label: `Tất cả (${entries.length})` },
-              { id: "admin", label: `Quản trị (${counts.admin})` },
-              { id: "workflow", label: `Nghiệp vụ (${counts.workflow})` },
-              { id: "sso", label: `Đăng nhập SSO (${counts.sso})` },
+              {
+                id: "all",
+                label: `${t("Tất cả", "All")} (${entries.length})`,
+              },
+              {
+                id: "admin",
+                label: `${t("Quản trị", "Admin")} (${counts.admin})`,
+              },
+              {
+                id: "workflow",
+                label: `${t("Nghiệp vụ", "Workflow")} (${counts.workflow})`,
+              },
+              {
+                id: "sso",
+                label: `${t("Đăng nhập SSO", "SSO Auth")} (${counts.sso})`,
+              },
             ] as const
           ).map((chip) => (
             <button
@@ -208,8 +234,15 @@ export default function AuditLogsPanel() {
         </div>
       ) : filtered.length === 0 ? (
         <div className={styles.emptyState}>
-          <h2>Chưa có bản ghi nhật ký phù hợp</h2>
-          <p>Không tìm thấy sự kiện nào khớp với bộ lọc hiện tại.</p>
+          <h2>
+            {t("Chưa có bản ghi nhật ký phù hợp", "No matching audit records")}
+          </h2>
+          <p>
+            {t(
+              "Không tìm thấy sự kiện nào khớp với bộ lọc hiện tại.",
+              "No events match the selected filter.",
+            )}
+          </p>
         </div>
       ) : (
         <div className={styles.tableCard}>
@@ -217,12 +250,12 @@ export default function AuditLogsPanel() {
             <table className={styles.table}>
               <thead>
                 <tr>
-                  <th scope="col">Thời gian</th>
-                  <th scope="col">Phân hệ</th>
-                  <th scope="col">Người thực hiện</th>
-                  <th scope="col">Hành động</th>
-                  <th scope="col">Đối tượng</th>
-                  <th scope="col">Chi tiết ghi nhận</th>
+                  <th scope="col">{t("Thời gian", "Timestamp")}</th>
+                  <th scope="col">{t("Phân hệ", "Source")}</th>
+                  <th scope="col">{t("Người thực hiện", "Actor")}</th>
+                  <th scope="col">{t("Hành động", "Action")}</th>
+                  <th scope="col">{t("Đối tượng", "Target")}</th>
+                  <th scope="col">{t("Chi tiết ghi nhận", "Recorded Details")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -231,7 +264,7 @@ export default function AuditLogsPanel() {
                   return (
                     <tr key={item.id} className={styles.row}>
                       <td className={styles.dateCell}>
-                        {new Date(item.timestamp).toLocaleString("vi-VN", {
+                        {new Date(item.timestamp).toLocaleString(dateLocale, {
                           day: "2-digit",
                           month: "2-digit",
                           year: "numeric",
@@ -264,7 +297,7 @@ export default function AuditLogsPanel() {
                             fontFamily: "var(--tms-font-mono)",
                             fontSize: "0.8rem",
                             fontWeight: 600,
-                            color: "#0F172A",
+                            color: "var(--tms-text)",
                           }}
                         >
                           {item.actor}
@@ -278,7 +311,7 @@ export default function AuditLogsPanel() {
                             gap: 6,
                             fontWeight: 600,
                             fontSize: "0.84rem",
-                            color: "#0F172A",
+                            color: "var(--tms-text)",
                           }}
                         >
                           <span
@@ -293,10 +326,22 @@ export default function AuditLogsPanel() {
                           {item.actionLabel}
                         </span>
                       </td>
-                      <td style={{ fontWeight: 600, color: "#334155", fontSize: "0.84rem" }}>
+                      <td
+                        style={{
+                          fontWeight: 600,
+                          color: "var(--tms-text-body)",
+                          fontSize: "0.84rem",
+                        }}
+                      >
                         {item.target}
                       </td>
-                      <td style={{ color: "#64748B", fontSize: "0.82rem", maxWidth: 340 }}>
+                      <td
+                        style={{
+                          color: "var(--tms-text-muted)",
+                          fontSize: "0.82rem",
+                          maxWidth: 340,
+                        }}
+                      >
                         {item.details || "—"}
                       </td>
                     </tr>

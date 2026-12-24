@@ -2,6 +2,10 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import {
+  ThemeLocaleControls,
+  useThemeLocale,
+} from "./components/ThemeLocaleContext";
 import styles from "./page.module.css";
 
 type Banner = {
@@ -9,47 +13,78 @@ type Banner = {
   message: string;
 };
 
-const features = [
-  {
-    title: "Quản trị định danh Keycloak tập trung",
-    description:
-      "Tra cứu, cập nhật hồ sơ, kích hoạt hoặc thu hồi quyền truy cập SSO của toàn bộ nhân sự theo thời gian thực.",
-  },
-  {
-    title: "Xác thực OAuth 2.0 + PKCE & JWKS",
-    description:
-      "Mọi phiên quản trị đều được bảo vệ bằng cookie httpOnly và kiểm chứng chữ ký số RS256 qua Keycloak JWKS.",
-  },
-  {
-    title: "Giám sát trao đổi & điều phối trực tuyến",
-    description:
-      "Kết nối tức thì với các phòng trò chuyện dự án ngay trên thanh điều hành của quản trị viên.",
-  },
-];
-
-const metrics = [
-  { value: "OAuth 2.0", label: "Chuẩn xác thực PKCE" },
-  { value: "RS256", label: "Xác minh chữ ký JWKS" },
-  { value: "RBAC", label: "Giới hạn vai trò Admin" },
-];
-
-function localizeAuthMessage(raw: string): string {
-  const normalized = raw.trim();
-  if (/account does not have admin access/i.test(normalized)) {
-    return "Tài khoản của bạn không có quyền Quản trị viên (tms-admin). Vui lòng đăng nhập bằng tài khoản được cấp quyền.";
-  }
-  if (/authentication failed|failed to exchange/i.test(normalized)) {
-    return "Xác thực SSO không thành công hoặc phiên đăng nhập đã hết hạn. Vui lòng thử lại.";
-  }
-  return normalized;
-}
-
 export default function Home() {
+  const { t } = useThemeLocale();
   const [banner, setBanner] = useState<Banner>({ kind: "idle", message: "" });
   const [isLoading, setIsLoading] = useState(false);
   const [isAuthed, setIsAuthed] = useState(false);
 
+  const features = [
+    {
+      title: t(
+        "Quản trị định danh Keycloak tập trung",
+        "Centralized Keycloak Identity Management",
+      ),
+      description: t(
+        "Tra cứu, cập nhật hồ sơ, kích hoạt hoặc thu hồi quyền truy cập SSO của toàn bộ nhân sự theo thời gian thực.",
+        "Search, update profiles, activate, or revoke SSO access across your entire workforce in real time.",
+      ),
+    },
+    {
+      title: t(
+        "Xác thực OAuth 2.0 + PKCE & JWKS",
+        "OAuth 2.0 + PKCE & JWKS Security",
+      ),
+      description: t(
+        "Mọi phiên quản trị đều được bảo vệ bằng cookie httpOnly và kiểm chứng chữ ký số RS256 qua Keycloak JWKS.",
+        "Every administrative session is protected with httpOnly cookies and RS256 digital signature verification via Keycloak JWKS.",
+      ),
+    },
+    {
+      title: t(
+        "Giám sát trao đổi & điều phối trực tuyến",
+        "Live Workspace & Operations Oversight",
+      ),
+      description: t(
+        "Kết nối tức thì với các phòng trò chuyện dự án, cứu hộ nhóm làm việc và tra cứu nhật ký kiểm toán.",
+        "Connect instantly with project chat rooms, rescue orphaned workgroups, and inspect unified audit logs.",
+      ),
+    },
+  ];
+
+  const metrics = [
+    {
+      value: "OAuth 2.0",
+      label: t("Chuẩn xác thực PKCE", "PKCE Auth Standard"),
+    },
+    {
+      value: "RS256",
+      label: t("Xác minh chữ ký JWKS", "JWKS Signature Verify"),
+    },
+    {
+      value: "RBAC",
+      label: t("Giới hạn vai trò Admin", "4-Tier Admin RBAC"),
+    },
+  ];
+
   useEffect(() => {
+    const localizeAuthMessage = (raw: string): string => {
+      const normalized = raw.trim();
+      if (/account does not have admin access/i.test(normalized)) {
+        return t(
+          "Tài khoản của bạn không có quyền Quản trị viên (Admin / Manager). Vui lòng đăng nhập bằng tài khoản được cấp quyền.",
+          "Your account does not have Administrator or Manager access. Please sign in with an authorized account.",
+        );
+      }
+      if (/authentication failed|failed to exchange/i.test(normalized)) {
+        return t(
+          "Xác thực SSO không thành công hoặc phiên đăng nhập đã hết hạn. Vui lòng thử lại.",
+          "SSO authentication failed or your session has expired. Please try again.",
+        );
+      }
+      return normalized;
+    };
+
     const checkAuth = async () => {
       try {
         const response = await fetch("/api/auth/status", { cache: "no-store" });
@@ -66,9 +101,15 @@ export default function Home() {
         const success = params.get("success");
 
         if (error) {
-          setBanner({ kind: "error", message: localizeAuthMessage(decodeURIComponent(error)) });
+          setBanner({
+            kind: "error",
+            message: localizeAuthMessage(decodeURIComponent(error)),
+          });
         } else if (success && data.isAuthenticated) {
-          setBanner({ kind: "success", message: localizeAuthMessage(decodeURIComponent(success)) });
+          setBanner({
+            kind: "success",
+            message: localizeAuthMessage(decodeURIComponent(success)),
+          });
         }
       } catch (err) {
         console.error("Auth check failed:", err);
@@ -77,7 +118,7 @@ export default function Home() {
     };
 
     void checkAuth();
-  }, []);
+  }, [t]);
 
   const handleStartLogin = async () => {
     setIsLoading(true);
@@ -85,16 +126,28 @@ export default function Home() {
     try {
       const response = await fetch("/api/auth/start", { cache: "no-store" });
       if (!response.ok) {
-        throw new Error("Không thể khởi tạo phiên đăng nhập SSO. Vui lòng kiểm tra kết nối máy chủ.");
+        throw new Error(
+          t(
+            "Không thể khởi tạo phiên đăng nhập SSO. Vui lòng kiểm tra kết nối máy chủ.",
+            "Unable to initialize SSO login session. Please check server connectivity.",
+          ),
+        );
       }
       const { authUrl } = await response.json();
       if (!authUrl) {
-        throw new Error("Phản hồi cấu hình SSO không hợp lệ.");
+        throw new Error(
+          t("Phản hồi cấu hình SSO không hợp lệ.", "Invalid SSO configuration response."),
+        );
       }
       window.location.href = authUrl;
     } catch (error) {
       const message =
-        error instanceof Error ? error.message : "Đã xảy ra lỗi trong quá trình kết nối SSO.";
+        error instanceof Error
+          ? error.message
+          : t(
+              "Đã xảy ra lỗi trong quá trình kết nối SSO.",
+              "An error occurred while connecting to SSO.",
+            );
       setBanner({ kind: "error", message });
       setIsLoading(false);
     }
@@ -111,6 +164,9 @@ export default function Home() {
     return (
       <main className={styles.shell}>
         <section className={styles.formPanel} style={{ gridColumn: "1 / -1" }}>
+          <div className={styles.topRightBar}>
+            <ThemeLocaleControls />
+          </div>
           <div className={styles.formShell}>
             {banner.kind !== "idle" && (
               <div className={bannerClassName} role="status" aria-live="polite">
@@ -118,13 +174,22 @@ export default function Home() {
               </div>
             )}
             <div className={styles.formHeader}>
-              <p className={styles.formKicker}>PHIÊN QUẢN TRỊ ĐANG HOẠT ĐỘNG</p>
-              <h2>Đang mở bảng điều khiển</h2>
-              <p>Phiên đăng nhập quản trị viên của bạn đã được xác thực an toàn.</p>
+              <p className={styles.formKicker}>
+                {t("PHIÊN QUẢN TRỊ ĐANG HOẠT ĐỘNG", "ACTIVE ADMIN SESSION")}
+              </p>
+              <h2>{t("Đang mở bảng điều khiển", "Opening Admin Console")}</h2>
+              <p>
+                {t(
+                  "Phiên đăng nhập quản trị viên của bạn đã được xác thực an toàn.",
+                  "Your administrative session has been securely authenticated.",
+                )}
+              </p>
             </div>
             <div className={styles.actionStack}>
               <Link href="/dashboard" className={styles.primaryButtonLink}>
-                <span>Vào Bảng điều khiển Quản trị</span>
+                <span>
+                  {t("Vào Bảng điều khiển Quản trị", "Enter Admin Console")}
+                </span>
               </Link>
               <button
                 type="button"
@@ -138,7 +203,7 @@ export default function Home() {
                 }}
                 className={styles.secondaryButton}
               >
-                Đăng xuất phiên hiện tại
+                {t("Đăng xuất phiên hiện tại", "Sign out current session")}
               </button>
             </div>
           </div>
@@ -158,19 +223,26 @@ export default function Home() {
           </div>
 
           <div className={styles.heroIntro}>
-            <p className={styles.eyebrow}>TRUNG TÂM QUẢN TRỊ HỆ THỐNG</p>
+            <p className={styles.eyebrow}>
+              {t("TRUNG TÂM QUẢN TRỊ HỆ THỐNG", "ENTERPRISE SYSTEM ADMINISTRATION")}
+            </p>
             <h1 className={styles.heroTitle}>
-              Điều hành tài khoản, phân quyền SSO &amp; bảo mật vận hành doanh nghiệp
+              {t(
+                "Điều hành tài khoản, phân quyền SSO & bảo mật vận hành doanh nghiệp",
+                "Identity governance, SSO role hierarchy & enterprise operations security",
+              )}
             </h1>
             <p className={styles.heroCopy}>
-              Cổng quản trị dành riêng cho Quản trị viên hệ thống VNH-TMS — kiểm soát vòng đời tài
-              khoản nhân sự, trạng thái truy cập và kênh trao đổi nội bộ trên một giao diện thống nhất.
+              {t(
+                "Cổng quản trị dành riêng cho Quản trị viên hệ thống VNH-TMS — kiểm soát vòng đời tài khoản nhân sự, trạng thái truy cập và kênh trao đổi nội bộ trên một giao diện thống nhất.",
+                "Dedicated administration console for VNH-TMS — manage user lifecycles, role permissions, group rescues, and audit trails in one unified workspace.",
+              )}
             </p>
           </div>
 
           <div className={styles.statGrid}>
             {metrics.map((metric) => (
-              <article className={styles.statCard} key={metric.label}>
+              <article className={styles.statCard} key={metric.value}>
                 <strong>{metric.value}</strong>
                 <span>{metric.label}</span>
               </article>
@@ -206,14 +278,26 @@ export default function Home() {
           </div>
 
           <div className={styles.policyNote}>
-            <strong>Chính sách phân cấp quyền:</strong> Chỉ tài khoản cấp{" "}
-            <code>Admin</code> (quyền cao nhất) hoặc <code>Manager</code> trên Keycloak
-            mới được phép truy cập cổng điều hành này.
+            <strong>
+              {t("Chính sách phân cấp quyền:", "Role Hierarchy Policy:")}
+            </strong>{" "}
+            {t("Chỉ tài khoản cấp", "Only accounts with")}{" "}
+            <code>Admin</code>{" "}
+            {t("(quyền cao nhất) hoặc", "(highest authority) or")}{" "}
+            <code>Manager</code>{" "}
+            {t(
+              "trên Keycloak mới được phép truy cập cổng điều hành này.",
+              "on Keycloak are permitted to access this console.",
+            )}
           </div>
         </div>
       </section>
 
       <section className={styles.formPanel}>
+        <div className={styles.topRightBar}>
+          <ThemeLocaleControls />
+        </div>
+
         <div className={styles.formShell}>
           {banner.kind !== "idle" ? (
             <div className={bannerClassName} role="alert" aria-live="polite">
@@ -222,11 +306,15 @@ export default function Home() {
           ) : null}
 
           <div className={styles.formHeader}>
-            <p className={styles.formKicker}>XÁC THỰC QUẢN TRỊ VIÊN</p>
-            <h2>Đăng nhập cổng Admin</h2>
+            <p className={styles.formKicker}>
+              {t("XÁC THỰC QUẢN TRỊ VIÊN", "ADMINISTRATOR AUTHENTICATION")}
+            </p>
+            <h2>{t("Đăng nhập cổng Admin", "Sign in to Admin Console")}</h2>
             <p>
-              Sử dụng tài khoản Quản trị viên Keycloak để truy cập bảng điều khiển và quản lý danh
-              mục người dùng.
+              {t(
+                "Sử dụng tài khoản Quản trị viên Keycloak để truy cập bảng điều khiển và quản lý danh mục người dùng.",
+                "Use your Keycloak Administrator or Manager account to access the dashboard and manage users.",
+              )}
             </p>
           </div>
 
@@ -251,11 +339,15 @@ export default function Home() {
                 <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
                 <path d="M7 11V7a5 5 0 0 1 10 0v4" />
               </svg>
-              <span>{isLoading ? "Đang chuyển hướng SSO…" : "Đăng nhập Quản trị qua SSO"}</span>
+              <span>
+                {isLoading
+                  ? t("Đang chuyển hướng SSO…", "Redirecting to SSO…")
+                  : t("Đăng nhập Quản trị qua SSO", "Sign in via Keycloak SSO")}
+              </span>
             </button>
 
             <div className={styles.divider} aria-hidden="true">
-              <span>Chuyển cổng làm việc</span>
+              <span>{t("Chuyển cổng làm việc", "Switch portal")}</span>
             </div>
 
             <a
@@ -263,7 +355,12 @@ export default function Home() {
               className={styles.secondaryButtonLink}
               rel="noopener noreferrer"
             >
-              <span>Mở cổng làm việc nhân sự (TMS Client)</span>
+              <span>
+                {t(
+                  "Mở cổng làm việc nhân sự (TMS Client)",
+                  "Open Workforce Workspace (TMS Client)",
+                )}
+              </span>
               <svg
                 width="15"
                 height="15"
@@ -284,8 +381,12 @@ export default function Home() {
           <div className={styles.securityBadgeRow}>
             <span className={styles.securityDot} aria-hidden="true" />
             <p className={styles.formHint}>
-              Phiên làm việc được bảo vệ tự động bằng cookie <code>httpOnly</code> &amp; cơ chế chống
-              giả mạo PKCE.
+              {t(
+                "Phiên làm việc được bảo vệ tự động bằng cookie",
+                "Sessions are automatically protected with",
+              )}{" "}
+              <code>httpOnly</code>{" "}
+              {t("& cơ chế chống giả mạo PKCE.", "cookies & PKCE anti-forgery.")}
             </p>
           </div>
         </div>

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { UserRole } from "@/lib/services/userService";
+import { useThemeLocale } from "@/app/components/ThemeLocaleContext";
 import styles from "./UserEditModal.module.css";
 
 interface UserCreateModalProps {
@@ -25,6 +26,7 @@ export default function UserCreateModal({
   onClose,
   onCreate,
 }: UserCreateModalProps) {
+  const { t } = useThemeLocale();
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [firstName, setFirstName] = useState("");
@@ -82,7 +84,9 @@ export default function UserCreateModal({
       setRole("tms-user");
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Không thể tạo tài khoản mới",
+        err instanceof Error
+          ? err.message
+          : t("Không thể tạo tài khoản mới", "Unable to create new account"),
       );
     } finally {
       setLoading(false);
@@ -102,14 +106,18 @@ export default function UserCreateModal({
       >
         <div className={styles.header}>
           <div>
-            <h2 id="create-user-modal-title">Tạo tài khoản nhân sự mới</h2>
-            <p className={styles.subHandle}>Khởi tạo trực tiếp trên Keycloak SSO</p>
+            <h2 id="create-user-modal-title">
+              {t("Tạo tài khoản nhân sự mới", "Create New Workforce Account")}
+            </h2>
+            <p className={styles.subHandle}>
+              {t("Khởi tạo trực tiếp trên Keycloak SSO", "Provisioned directly on Keycloak SSO")}
+            </p>
           </div>
           <button
             type="button"
             className={styles.closeBtn}
             onClick={resetAndClose}
-            aria-label="Đóng hộp thoại tạo tài khoản"
+            aria-label={t("Đóng hộp thoại tạo tài khoản", "Close dialog")}
           >
             <svg
               width="18"
@@ -134,13 +142,15 @@ export default function UserCreateModal({
         <form onSubmit={handleSubmit} className={styles.form}>
           <div className={styles.splitRow}>
             <div className={styles.formGroup}>
-              <label htmlFor="new-username">Tên đăng nhập (Username) *</label>
+              <label htmlFor="new-username">
+                {t("Tên đăng nhập (Username) *", "Username *")}
+              </label>
               <input
                 type="text"
                 id="new-username"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                placeholder="vd: nguyenvana"
+                placeholder={t("vd: nguyenvana", "e.g. johndoe")}
                 required
                 minLength={3}
                 autoFocus
@@ -148,7 +158,9 @@ export default function UserCreateModal({
             </div>
 
             <div className={styles.formGroup}>
-              <label htmlFor="new-email">Địa chỉ Email *</label>
+              <label htmlFor="new-email">
+                {t("Địa chỉ Email *", "Email Address *")}
+              </label>
               <input
                 type="email"
                 id="new-email"
@@ -162,55 +174,63 @@ export default function UserCreateModal({
 
           <div className={styles.splitRow}>
             <div className={styles.formGroup}>
-              <label htmlFor="new-firstName">Họ / Tên đệm</label>
+              <label htmlFor="new-firstName">
+                {t("Họ / Tên đệm", "First / Middle Name")}
+              </label>
               <input
                 type="text"
                 id="new-firstName"
                 value={firstName}
                 onChange={(e) => setFirstName(e.target.value)}
-                placeholder="Nguyễn Văn"
+                placeholder={t("Nguyễn Văn", "John")}
               />
             </div>
 
             <div className={styles.formGroup}>
-              <label htmlFor="new-lastName">Tên</label>
+              <label htmlFor="new-lastName">{t("Tên", "Last Name")}</label>
               <input
                 type="text"
                 id="new-lastName"
                 value={lastName}
                 onChange={(e) => setLastName(e.target.value)}
-                placeholder="An"
+                placeholder={t("An", "Doe")}
               />
             </div>
           </div>
 
           <div className={styles.splitRow}>
             <div className={styles.formGroup}>
-              <label htmlFor="new-password">Mật khẩu khởi tạo *</label>
+              <label htmlFor="new-password">
+                {t("Mật khẩu khởi tạo *", "Initial Password *")}
+              </label>
               <input
                 type="password"
                 id="new-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="Tối thiểu 6 ký tự"
+                placeholder={t("Tối thiểu 6 ký tự", "Minimum 6 characters")}
                 required
                 minLength={6}
               />
             </div>
 
             <div className={styles.formGroup}>
-              <label htmlFor="new-role">Vai trò hệ thống</label>
+              <label htmlFor="new-role">
+                {t("Vai trò hệ thống", "System Role")}
+              </label>
               <select
                 id="new-role"
                 value={role}
                 onChange={(e) => setRole(e.target.value as UserRole)}
               >
-                <option value="tms-user">Nhân sự</option>
-                <option value="tms-operator">Điều hành</option>
+                <option value="tms-user">{t("Nhân sự", "Staff")}</option>
+                <option value="tms-operator">{t("Điều hành", "Operator")}</option>
                 {isCallerTopAdmin && (
                   <>
                     <option value="tms-manager">Manager</option>
-                    <option value="tms-admin">Admin (Cao nhất)</option>
+                    <option value="tms-admin">
+                      {t("Admin (Cao nhất)", "Admin (Highest)")}
+                    </option>
                   </>
                 )}
               </select>
@@ -225,9 +245,17 @@ export default function UserCreateModal({
               onChange={(e) => setTemporaryPassword(e.target.checked)}
             />
             <div className={styles.statusToggleText}>
-              <strong>Buộc đổi mật khẩu ở lần đăng nhập đầu tiên</strong>
+              <strong>
+                {t(
+                  "Buộc đổi mật khẩu ở lần đăng nhập đầu tiên",
+                  "Require password change on first login",
+                )}
+              </strong>
               <span>
-                Nếu bật, Keycloak sẽ yêu cầu nhân viên tự đặt mật khẩu riêng ngay khi đăng nhập.
+                {t(
+                  "Nếu bật, Keycloak sẽ yêu cầu nhân viên tự đặt mật khẩu riêng ngay khi đăng nhập.",
+                  "When enabled, Keycloak forces the employee to set a personal password on first sign-in.",
+                )}
               </span>
             </div>
           </label>
@@ -239,10 +267,12 @@ export default function UserCreateModal({
               className={styles.cancelBtn}
               disabled={loading}
             >
-              Hủy bỏ
+              {t("Hủy bỏ", "Cancel")}
             </button>
             <button type="submit" className={styles.saveBtn} disabled={loading}>
-              {loading ? "Đang khởi tạo…" : "Tạo tài khoản"}
+              {loading
+                ? t("Đang khởi tạo…", "Creating…")
+                : t("Tạo tài khoản", "Create Account")}
             </button>
           </div>
         </form>

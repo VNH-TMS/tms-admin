@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { User, UserRole } from "@/lib/services/userService";
+import { useThemeLocale } from "@/app/components/ThemeLocaleContext";
 import styles from "./UserEditModal.module.css";
 
 interface UserEditModalProps {
@@ -30,6 +31,7 @@ export default function UserEditModal({
   onClose,
   onSave,
 }: UserEditModalProps) {
+  const { t } = useThemeLocale();
   const [formData, setFormData] = useState({
     firstName: "",
     lastName: "",
@@ -85,7 +87,6 @@ export default function UserEditModal({
 
   const isSelf = Boolean(currentUserId && user.id === currentUserId);
   const isCallerTopAdmin = currentUserRole === "tms-admin";
-  // ONLY highest Admin can toggle Cho phép hoạt động, and NEVER on their own account!
   const canToggleActive = isCallerTopAdmin && !isSelf;
   const canChangeRole =
     !isSelf &&
@@ -128,7 +129,7 @@ export default function UserEditModal({
       setError(
         err instanceof Error
           ? err.message
-          : "Không thể lưu thay đổi tài khoản",
+          : t("Không thể lưu thay đổi tài khoản", "Unable to save account changes"),
       );
     } finally {
       setLoading(false);
@@ -147,7 +148,8 @@ export default function UserEditModal({
         <div className={styles.header}>
           <div>
             <h2 id="edit-user-modal-title">
-              Chỉnh sửa &amp; Phân quyền {isSelf ? "(Tài khoản của bạn)" : ""}
+              {t("Chỉnh sửa & Phân quyền", "Edit Profile & Permissions")}{" "}
+              {isSelf ? t("(Tài khoản của bạn)", "(Your Account)") : ""}
             </h2>
             {user.username && (
               <p className={styles.subHandle}>@{user.username}</p>
@@ -157,7 +159,7 @@ export default function UserEditModal({
             type="button"
             className={styles.closeBtn}
             onClick={handleClose}
-            aria-label="Đóng hộp thoại chỉnh sửa"
+            aria-label={t("Đóng hộp thoại chỉnh sửa", "Close dialog")}
           >
             <svg
               width="18"
@@ -182,32 +184,34 @@ export default function UserEditModal({
         <form onSubmit={handleSubmit} className={styles.form}>
           <div className={styles.splitRow}>
             <div className={styles.formGroup}>
-              <label htmlFor="firstName">Họ / Tên đệm</label>
+              <label htmlFor="firstName">
+                {t("Họ / Tên đệm", "First / Middle Name")}
+              </label>
               <input
                 type="text"
                 id="firstName"
                 name="firstName"
                 value={formData.firstName}
                 onChange={handleChange}
-                placeholder="Ví dụ: Nguyễn"
+                placeholder={t("Ví dụ: Nguyễn", "e.g. John")}
               />
             </div>
 
             <div className={styles.formGroup}>
-              <label htmlFor="lastName">Tên</label>
+              <label htmlFor="lastName">{t("Tên", "Last Name")}</label>
               <input
                 type="text"
                 id="lastName"
                 name="lastName"
                 value={formData.lastName}
                 onChange={handleChange}
-                placeholder="Ví dụ: Hải Vinh"
+                placeholder={t("Ví dụ: Hải Vinh", "e.g. Doe")}
               />
             </div>
           </div>
 
           <div className={styles.formGroup}>
-            <label htmlFor="email">Địa chỉ Email</label>
+            <label htmlFor="email">{t("Địa chỉ Email", "Email Address")}</label>
             <input
               type="email"
               id="email"
@@ -220,7 +224,9 @@ export default function UserEditModal({
           </div>
 
           <div className={styles.formGroup}>
-            <label htmlFor="role">Vai trò hệ thống (Keycloak Role)</label>
+            <label htmlFor="role">
+              {t("Vai trò hệ thống (Keycloak Role)", "System Role (Keycloak Role)")}
+            </label>
             <select
               id="role"
               name="role"
@@ -230,36 +236,58 @@ export default function UserEditModal({
               style={
                 !canChangeRole
                   ? {
-                      background: "#F1F5F9",
-                      color: "#64748B",
+                      background: "var(--tms-surface-muted)",
+                      color: "var(--tms-text-muted)",
                       cursor: "not-allowed",
                     }
                   : undefined
               }
             >
-              <option value="tms-user">Nhân sự (Sử dụng ứng dụng công việc)</option>
-              <option value="tms-operator">Điều hành (Giám sát &amp; vận hành)</option>
+              <option value="tms-user">
+                {t(
+                  "Nhân sự (Sử dụng ứng dụng công việc)",
+                  "Staff (Workforce Task Client)",
+                )}
+              </option>
+              <option value="tms-operator">
+                {t("Điều hành (Giám sát & vận hành)", "Operator (Operations Oversight)")}
+              </option>
               {(isCallerTopAdmin ||
                 formData.role === "tms-manager" ||
                 isSelf) && (
                 <option value="tms-manager">
-                  Manager (Quản lý nhân sự &amp; nhóm trên Cổng Admin)
+                  {t(
+                    "Manager (Quản lý nhân sự & nhóm trên Cổng Admin)",
+                    "Manager (Manage users & groups in Admin Console)",
+                  )}
                 </option>
               )}
               {(isCallerTopAdmin ||
                 formData.role === "tms-admin" ||
                 isSelf) && (
                 <option value="tms-admin">
-                  Admin (Quyền cao nhất — Quản trị toàn hệ thống)
+                  {t(
+                    "Admin (Quyền cao nhất — Quản trị toàn hệ thống)",
+                    "Admin (Highest authority — Full System Admin)",
+                  )}
                 </option>
               )}
             </select>
             <span className={styles.fieldHint}>
               {isSelf
-                ? "Không thể tự hạ hoặc thay đổi vai trò của chính tài khoản đang đăng nhập."
+                ? t(
+                    "Không thể tự hạ hoặc thay đổi vai trò của chính tài khoản đang đăng nhập.",
+                    "You cannot demote or change the role of your own active account.",
+                  )
                 : !isCallerTopAdmin
-                  ? "Tài khoản Manager chỉ được phép phân quyền ở cấp Nhân sự và Điều hành."
-                  : "Quyền mới có hiệu lực ngay trên Keycloak SSO từ phiên đăng nhập kế tiếp."}
+                  ? t(
+                      "Tài khoản Manager chỉ được phép phân quyền ở cấp Nhân sự và Điều hành.",
+                      "Managers can only assign Staff and Operator roles.",
+                    )
+                  : t(
+                      "Quyền mới có hiệu lực ngay trên Keycloak SSO từ phiên đăng nhập kế tiếp.",
+                      "New permissions take effect on Keycloak SSO on the next sign-in.",
+                    )}
             </span>
           </div>
 
@@ -269,8 +297,8 @@ export default function UserEditModal({
             style={
               !canToggleActive
                 ? {
-                    background: "#F1F5F9",
-                    borderColor: "#CBD5E1",
+                    background: "var(--tms-surface-muted)",
+                    borderColor: "var(--tms-border-strong)",
                     cursor: "not-allowed",
                     opacity: 0.85,
                   }
@@ -288,15 +316,26 @@ export default function UserEditModal({
             />
             <div className={styles.statusToggleText}>
               <strong>
-                Cho phép hoạt động{" "}
-                {!canToggleActive ? "— Đã khóa bảo vệ" : ""}
+                {t("Cho phép hoạt động", "Allow Account Access")}{" "}
+                {!canToggleActive
+                  ? t("— Đã khóa bảo vệ", "— Protected")
+                  : ""}
               </strong>
               <span>
                 {isSelf
-                  ? "Bạn không thể tự tắt trạng thái hoạt động của chính mình để đảm bảo không bị mất quyền truy cập hệ thống."
+                  ? t(
+                      "Bạn không thể tự tắt trạng thái hoạt động của chính mình để đảm bảo không bị mất quyền truy cập hệ thống.",
+                      "You cannot disable your own active status to prevent accidental lockout.",
+                    )
                   : !isCallerTopAdmin
-                    ? "Chỉ tài khoản quyền cao nhất (Admin) mới được phép tắt trạng thái hoạt động / khóa tài khoản."
-                    : "Bỏ chọn để tạm khóa tài khoản này (người dùng không thể đăng nhập SSO)."}
+                    ? t(
+                        "Chỉ tài khoản quyền cao nhất (Admin) mới được phép tắt trạng thái hoạt động / khóa tài khoản.",
+                        "Only top-level Admin accounts are authorized to disable or lock accounts.",
+                      )
+                    : t(
+                        "Bỏ chọn để tạm khóa tài khoản này (người dùng không thể đăng nhập SSO).",
+                        "Uncheck to temporarily lock this account (prevents SSO sign-in).",
+                      )}
               </span>
             </div>
           </label>
@@ -308,10 +347,12 @@ export default function UserEditModal({
               className={styles.cancelBtn}
               disabled={loading}
             >
-              Hủy bỏ
+              {t("Hủy bỏ", "Cancel")}
             </button>
             <button type="submit" className={styles.saveBtn} disabled={loading}>
-              {loading ? "Đang lưu…" : "Lưu thay đổi"}
+              {loading
+                ? t("Đang lưu…", "Saving…")
+                : t("Lưu thay đổi", "Save Changes")}
             </button>
           </div>
         </form>

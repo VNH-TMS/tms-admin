@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect } from "react";
+import { useThemeLocale } from "@/app/components/ThemeLocaleContext";
 import styles from "./DeleteConfirmDialog.module.css";
 
 interface DeleteConfirmDialogProps {
@@ -16,6 +17,7 @@ export default function DeleteConfirmDialog({
   onConfirm,
   onCancel,
 }: DeleteConfirmDialogProps) {
+  const { t } = useThemeLocale();
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
@@ -39,7 +41,11 @@ export default function DeleteConfirmDialog({
       setError(null);
       await onConfirm();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Không thể xóa tài khoản người dùng");
+      setError(
+        err instanceof Error
+          ? err.message
+          : t("Không thể xóa tài khoản người dùng", "Unable to delete user account"),
+      );
     } finally {
       setLoading(false);
     }
@@ -73,11 +79,17 @@ export default function DeleteConfirmDialog({
           </svg>
         </div>
 
-        <h2 id="delete-user-dialog-title">Xác nhận xóa tài khoản?</h2>
+        <h2 id="delete-user-dialog-title">
+          {t("Xác nhận xóa tài khoản?", "Confirm Account Deletion?")}
+        </h2>
 
         <p>
-          Bạn sắp xóa vĩnh viễn tài khoản <strong>{userName}</strong> khỏi hệ thống định danh
-          Keycloak. Hành động này không thể hoàn tác.
+          {t("Bạn sắp xóa vĩnh viễn tài khoản", "You are about to permanently delete")}{" "}
+          <strong>{userName}</strong>{" "}
+          {t(
+            "khỏi hệ thống định danh Keycloak. Hành động này không thể hoàn tác.",
+            "from Keycloak SSO. This action cannot be undone.",
+          )}
         </p>
 
         {error && (
@@ -93,7 +105,7 @@ export default function DeleteConfirmDialog({
             className={styles.cancelBtn}
             disabled={loading}
           >
-            Hủy bỏ
+            {t("Hủy bỏ", "Cancel")}
           </button>
           <button
             type="button"
@@ -101,7 +113,9 @@ export default function DeleteConfirmDialog({
             className={styles.deleteBtn}
             disabled={loading}
           >
-            {loading ? "Đang xóa…" : "Xóa tài khoản"}
+            {loading
+              ? t("Đang xóa…", "Deleting…")
+              : t("Xóa tài khoản", "Delete Account")}
           </button>
         </div>
       </div>

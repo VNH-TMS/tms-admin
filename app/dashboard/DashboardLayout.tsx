@@ -2,6 +2,10 @@
 
 import { ReactNode, useEffect, useState } from "react";
 import { ChatPanel } from "@/app/components/ChatPanel";
+import {
+  ThemeLocaleControls,
+  useThemeLocale,
+} from "@/app/components/ThemeLocaleContext";
 import type { AdminTabId } from "./OverviewPanel";
 import styles from "./DashboardLayout.module.css";
 
@@ -13,13 +17,6 @@ interface DashboardLayoutProps {
   userName?: string;
 }
 
-const NAV_ITEMS: Array<{ id: AdminTabId; label: string }> = [
-  { id: "overview", label: "Tổng quan" },
-  { id: "users", label: "Tài khoản" },
-  { id: "groups", label: "Nhóm & Cứu hộ" },
-  { id: "audit", label: "Nhật ký" },
-];
-
 export default function DashboardLayout({
   children,
   activeTab = "overview",
@@ -27,8 +24,16 @@ export default function DashboardLayout({
   currentRole = "tms-admin",
   userName = "Admin",
 }: DashboardLayoutProps) {
+  const { t } = useThemeLocale();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [healthOk, setHealthOk] = useState(true);
+
+  const navItems: Array<{ id: AdminTabId; label: string }> = [
+    { id: "overview", label: t("Tổng quan", "Overview") },
+    { id: "users", label: t("Tài khoản", "Accounts") },
+    { id: "groups", label: t("Nhóm & Cứu hộ", "Groups & Rescue") },
+    { id: "audit", label: t("Nhật ký", "Audit Logs") },
+  ];
 
   useEffect(() => {
     let mounted = true;
@@ -74,7 +79,7 @@ export default function DashboardLayout({
                 className={styles.adminBadge}
                 style={
                   currentRole === "tms-manager"
-                    ? { background: "#0369A1", color: "#F0F9FF" }
+                    ? { background: "#0369A1", color: "#F0F9FF", borderColor: "#0284C7" }
                     : undefined
                 }
               >
@@ -84,8 +89,11 @@ export default function DashboardLayout({
 
             <span className={styles.headerDivider} aria-hidden="true" />
 
-            <nav className={styles.navTabs} aria-label="Điều hướng quản trị">
-              {NAV_ITEMS.map((item) => {
+            <nav
+              className={styles.navTabs}
+              aria-label={t("Điều hướng quản trị", "Admin navigation")}
+            >
+              {navItems.map((item) => {
                 const active = activeTab === item.id;
                 return (
                   <button
@@ -105,9 +113,12 @@ export default function DashboardLayout({
                 target="_blank"
                 rel="noopener noreferrer"
                 className={styles.navTab}
-                title="Mở ứng dụng làm việc nhân sự VNH-TMS"
+                title={t(
+                  "Mở ứng dụng làm việc nhân sự VNH-TMS",
+                  "Open VNH-TMS Workforce Client",
+                )}
               >
-                <span>Cổng Nhân sự</span>
+                <span>{t("Cổng Nhân sự", "Client App")}</span>
                 <svg
                   width="13"
                   height="13"
@@ -131,8 +142,8 @@ export default function DashboardLayout({
               className={styles.healthPill}
               title={
                 healthOk
-                  ? "Dịch vụ Admin hoạt động bình thường"
-                  : "Kiểm tra kết nối dịch vụ"
+                  ? t("Dịch vụ Admin hoạt động bình thường", "Admin service online")
+                  : t("Kiểm tra kết nối dịch vụ", "Check service connection")
               }
             >
               <span
@@ -140,9 +151,13 @@ export default function DashboardLayout({
                 aria-hidden="true"
               />
               <span className={styles.healthText}>
-                {healthOk ? "Hệ thống trực tuyến" : "Kiểm tra kết nối"}
+                {healthOk
+                  ? t("Hệ thống trực tuyến", "System Online")
+                  : t("Kiểm tra kết nối", "Check Connection")}
               </span>
             </div>
+
+            <ThemeLocaleControls />
 
             <ChatPanel userName={userName} />
 
@@ -163,8 +178,8 @@ export default function DashboardLayout({
               onClick={handleLogout}
               disabled={isLoggingOut}
               className={styles.logoutBtn}
-              title="Đăng xuất"
-              aria-label="Đăng xuất khỏi cổng quản trị"
+              title={t("Đăng xuất", "Sign out")}
+              aria-label={t("Đăng xuất khỏi cổng quản trị", "Sign out of Admin Console")}
             >
               <svg
                 width="18"
@@ -194,6 +209,7 @@ export default function DashboardLayout({
         </div>
 
         <div className={styles.mobileActions}>
+          <ThemeLocaleControls compact />
           <ChatPanel userName={userName} />
           <span className={styles.mobileAvatar} title={userName}>
             {avatarInitial}
@@ -203,8 +219,8 @@ export default function DashboardLayout({
             onClick={handleLogout}
             disabled={isLoggingOut}
             className={styles.logoutBtn}
-            title="Đăng xuất"
-            aria-label="Đăng xuất khỏi cổng quản trị"
+            title={t("Đăng xuất", "Sign out")}
+            aria-label={t("Đăng xuất khỏi cổng quản trị", "Sign out of Admin Console")}
           >
             <svg
               width="18"
@@ -226,8 +242,11 @@ export default function DashboardLayout({
       </header>
 
       {/* Mobile Tab Bar */}
-      <nav className={styles.mobileNavStrip} aria-label="Điều hướng quản trị di động">
-        {NAV_ITEMS.map((item) => {
+      <nav
+        className={styles.mobileNavStrip}
+        aria-label={t("Điều hướng quản trị di động", "Mobile admin navigation")}
+      >
+        {navItems.map((item) => {
           const active = activeTab === item.id;
           return (
             <button

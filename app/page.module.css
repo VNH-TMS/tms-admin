@@ -5,7 +5,7 @@
   grid-template-columns: minmax(0, 1.12fr) minmax(400px, 0.88fr);
   gap: 1.25rem;
   padding: 1.25rem;
-  background: #F1F5F9;
+  background: var(--tms-bg-alt);
   overflow-x: hidden;
 }
 
@@ -205,8 +205,16 @@
 /* ── Form Panel ── */
 .formPanel {
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+}
+
+.topRightBar {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  z-index: 10;
 }
 
 .formShell {
@@ -215,14 +223,14 @@
   margin: 0 auto;
   padding: clamp(1.5rem, 3vw, 2.25rem);
   border-radius: 20px;
-  border: 1px solid #E2E8F0;
-  background: #FFFFFF;
-  color: #0F172A;
-  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.06);
+  border: 1px solid var(--tms-border);
+  background: var(--tms-surface);
+  color: var(--tms-text);
+  box-shadow: var(--tms-shadow-lg);
 }
 
 .formKicker {
-  color: #0F766E;
+  color: var(--tms-primary-text);
   font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.12em;
@@ -230,7 +238,7 @@
 
 .formHeader h2 {
   margin-top: 0.5rem;
-  color: #0F172A;
+  color: var(--tms-text);
   font-size: 1.6rem;
   font-weight: 700;
   line-height: 1.25;
@@ -239,7 +247,7 @@
 
 .formHeader p {
   margin-top: 0.5rem;
-  color: #475569;
+  color: var(--tms-text-secondary);
   font-size: 0.94rem;
   line-height: 1.6;
 }
@@ -259,15 +267,15 @@
 }
 
 .successBanner {
-  background: #ECFDF5;
-  border: 1px solid #A7F3D0;
-  color: #047857;
+  background: var(--tms-success-soft);
+  border: 1px solid var(--tms-success-border);
+  color: var(--tms-success-text);
 }
 
 .errorBanner {
-  background: #FEF2F2;
-  border: 1px solid #FECACA;
-  color: #B91C1C;
+  background: var(--tms-danger-soft);
+  border: 1px solid var(--tms-danger-border);
+  color: var(--tms-danger-text);
 }
 
 .actionStack {
@@ -281,7 +289,7 @@
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  color: #64748B;
+  color: var(--tms-text-muted);
   font-size: 0.78rem;
 }
 
@@ -290,7 +298,7 @@
   content: "";
   flex: 1;
   height: 1px;
-  background: #E2E8F0;
+  background: var(--tms-border);
 }
 
 .primaryButton,
@@ -330,15 +338,15 @@
 
 .secondaryButton,
 .secondaryButtonLink {
-  border: 1px solid #CBD5E1;
-  background: #FFFFFF;
-  color: #0F172A;
+  border: 1px solid var(--tms-border-strong);
+  background: var(--tms-surface);
+  color: var(--tms-text);
 }
 
 .secondaryButton:hover:not(:disabled),
 .secondaryButtonLink:hover {
-  background: #F8FAFC;
-  border-color: #94A3B8;
+  background: var(--tms-surface-subtle);
+  border-color: var(--tms-text-muted);
 }
 
 .primaryButton:focus-visible,
@@ -346,7 +354,7 @@
 .secondaryButton:focus-visible,
 .secondaryButtonLink:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.25);
+  box-shadow: 0 0 0 3px rgba(20, 184, 166, 0.25);
 }
 
 .primaryButton:disabled,
@@ -361,8 +369,8 @@
   gap: 0.55rem;
   padding: 0.75rem 0.9rem;
   border-radius: 10px;
-  background: #F8FAFC;
-  border: 1px solid #E2E8F0;
+  background: var(--tms-surface-subtle);
+  border: 1px solid var(--tms-border);
 }
 
 .securityDot {
@@ -370,12 +378,12 @@
   height: 8px;
   margin-top: 6px;
   border-radius: 50%;
-  background: #059669;
+  background: #10B981;
   flex-shrink: 0;
 }
 
 .formHint {
-  color: #475569;
+  color: var(--tms-text-secondary);
   font-size: 0.82rem;
   line-height: 1.55;
 }
@@ -383,8 +391,8 @@
 .formHint code {
   padding: 0.08rem 0.35rem;
   border-radius: 4px;
-  background: #E2E8F0;
-  color: #0F172A;
+  background: var(--tms-surface-muted);
+  color: var(--tms-text);
   font-size: 0.76rem;
 }
 
@@ -400,6 +408,12 @@
   .heroPanel,
   .formPanel {
     min-height: auto;
+  }
+
+  .topRightBar {
+    position: static;
+    align-self: flex-end;
+    margin-bottom: 0.6rem;
   }
 
   .heroPanel {

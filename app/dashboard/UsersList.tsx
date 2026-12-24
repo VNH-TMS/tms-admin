@@ -11,6 +11,7 @@ import {
   UserListResponse,
   UserRole,
 } from "@/lib/services/userService";
+import { useThemeLocale } from "@/app/components/ThemeLocaleContext";
 import UserEditModal from "./UserEditModal";
 import UserCreateModal from "./UserCreateModal";
 import PasswordResetModal from "./PasswordResetModal";
@@ -25,29 +26,6 @@ type FilterChip =
   | "user"
   | "active"
   | "inactive";
-
-const FILTER_CHIPS: Array<{ id: FilterChip; label: string }> = [
-  { id: "all", label: "Tất cả" },
-  { id: "active", label: "Đang hoạt động" },
-  { id: "inactive", label: "Tạm khóa" },
-  { id: "admin", label: "Admin" },
-  { id: "manager", label: "Manager" },
-  { id: "operator", label: "Điều hành" },
-  { id: "user", label: "Nhân sự" },
-];
-
-function getRoleMeta(role: string): { label: string; className: string } {
-  switch (role) {
-    case "tms-admin":
-      return { label: "Admin", className: styles.roleAdmin };
-    case "tms-manager":
-      return { label: "Manager", className: styles.roleManager };
-    case "tms-operator":
-      return { label: "Điều hành", className: styles.roleOperator };
-    default:
-      return { label: "Nhân sự", className: styles.roleUser };
-  }
-}
 
 function getInitials(fullName: string, email: string): string {
   const source = (fullName || email || "U").trim();
@@ -69,6 +47,7 @@ export default function UsersList({
   currentUserId = "",
   currentUserRole = "tms-manager",
 }: UsersListProps) {
+  const { locale, t } = useThemeLocale();
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -86,6 +65,33 @@ export default function UsersList({
   const [actionLoading, setActionLoading] = useState(false);
 
   const isCallerTopAdmin = currentUserRole === "tms-admin";
+  const dateLocale = locale === "en" ? "en-GB" : "vi-VN";
+
+  const filterChips: Array<{ id: FilterChip; label: string }> = [
+    { id: "all", label: t("Tất cả", "All") },
+    { id: "active", label: t("Đang hoạt động", "Active") },
+    { id: "inactive", label: t("Tạm khóa", "Locked") },
+    { id: "admin", label: "Admin" },
+    { id: "manager", label: "Manager" },
+    { id: "operator", label: t("Điều hành", "Operator") },
+    { id: "user", label: t("Nhân sự", "Staff") },
+  ];
+
+  const getRoleMeta = (role: string): { label: string; className: string } => {
+    switch (role) {
+      case "tms-admin":
+        return { label: "Admin", className: styles.roleAdmin };
+      case "tms-manager":
+        return { label: "Manager", className: styles.roleManager };
+      case "tms-operator":
+        return {
+          label: t("Điều hành", "Operator"),
+          className: styles.roleOperator,
+        };
+      default:
+        return { label: t("Nhân sự", "Staff"), className: styles.roleUser };
+    }
+  };
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -116,13 +122,13 @@ export default function UsersList({
       setError(
         err instanceof Error
           ? err.message
-          : "Không thể tải danh sách người dùng",
+          : t("Không thể tải danh sách người dùng", "Unable to load users"),
       );
       setUsers([]);
     } finally {
       setLoading(false);
     }
-  }, [page, limit, debouncedSearch]);
+  }, [page, limit, debouncedSearch, t]);
 
   useEffect(() => {
     void loadUsers();
@@ -177,7 +183,10 @@ export default function UsersList({
       const created = await createUser(payload);
       setShowCreateModal(false);
       setNotice(
-        `Đã khởi tạo tài khoản "@${created.username || payload.username}" thành công.`,
+        t(
+          `Đã khởi tạo tài khoản "@${created.username || payload.username}" thành công.`,
+          `Created account "@${created.username || payload.username}" successfully.`,
+        ),
       );
       await loadUsers();
     } finally {
@@ -200,7 +209,12 @@ export default function UsersList({
       const updatedUser = await updateUser(userId, data);
       setUsers((prev) => prev.map((u) => (u.id === userId ? updatedUser : u)));
       setEditingUser(null);
-      setNotice(`Đã cập nhật tài khoản "${updatedUser.full_name}".`);
+      setNotice(
+        t(
+          `Đã cập nhật tài khoản "${updatedUser.full_name}".`,
+          `Updated account "${updatedUser.full_name}".`,
+        ),
+      );
     } finally {
       setActionLoading(false);
     }
@@ -216,7 +230,10 @@ export default function UsersList({
       await resetUserPassword(userId, payload);
       setResettingUser(null);
       setNotice(
-        `Đã đặt lại mật khẩu cho "${target?.full_name || "người dùng"}".`,
+        t(
+          `Đã đặt lại mật khẩu cho "${target?.full_name || "người dùng"}".`,
+          `Reset password for "${target?.full_name || "user"}".`,
+        ),
       );
     } finally {
       setActionLoading(false);
@@ -233,7 +250,12 @@ export default function UsersList({
       setUsers((prev) => prev.filter((u) => u.id !== deletingUser.id));
       setTotal((prev) => Math.max(0, prev - 1));
       setDeletingUser(null);
-      setNotice(`Đã xóa tài khoản "${targetName}" khỏi hệ thống.`);
+      setNotice(
+        t(
+          `Đã xóa tài khoản "${targetName}" khỏi hệ thống.`,
+          `Deleted account "${targetName}" from the system.`,
+        ),
+      );
 
       if (users.length === 1 && page > 1) {
         setPage(page - 1);
@@ -241,7 +263,9 @@ export default function UsersList({
     } catch (err) {
       setDeletingUser(null);
       setError(
-        err instanceof Error ? err.message : "Không thể xóa tài khoản",
+        err instanceof Error
+          ? err.message
+          : t("Không thể xóa tài khoản", "Unable to delete account"),
       );
     } finally {
       setActionLoading(false);
@@ -261,13 +285,19 @@ export default function UsersList({
       <div className={styles.pageHeader}>
         <div>
           <p className={styles.pageEyebrow}>
-            PHÂN CẤP ĐỊNH DANH: ADMIN &gt; MANAGER &gt; ĐIỀU HÀNH &gt; NHÂN SỰ
+            {t(
+              "PHÂN CẤP ĐỊNH DANH: ADMIN > MANAGER > ĐIỀU HÀNH > NHÂN SỰ",
+              "IDENTITY HIERARCHY: ADMIN > MANAGER > OPERATOR > STAFF",
+            )}
           </p>
-          <h1 className={styles.pageTitle}>Quản lý người dùng &amp; Phân quyền</h1>
+          <h1 className={styles.pageTitle}>
+            {t("Quản lý người dùng & Phân quyền", "User Management & Role Permissions")}
+          </h1>
           <p className={styles.pageSubtitle}>
-            Cấp quyền theo phân bậc chặt chẽ: quyền cao nhất <strong>Admin</strong> quản trị toàn bộ
-            (kể cả <strong>Manager</strong>), và không tài khoản nào được tự tắt trạng thái hoạt động
-            của chính mình.
+            {t(
+              "Cấp quyền theo phân bậc chặt chẽ: quyền cao nhất Admin quản trị toàn bộ (kể cả Manager), và không tài khoản nào được tự tắt trạng thái hoạt động của chính mình.",
+              "Strict 4-tier RBAC: top-level Admin governs all accounts (including Managers), and no account can ever disable its own active status.",
+            )}
           </p>
         </div>
 
@@ -277,7 +307,7 @@ export default function UsersList({
             onClick={() => void loadUsers()}
             disabled={loading}
             className={styles.refreshBtn}
-            title="Làm mới dữ liệu từ Keycloak"
+            title={t("Làm mới dữ liệu từ Keycloak", "Sync from Keycloak")}
           >
             <svg
               width="15"
@@ -294,7 +324,11 @@ export default function UsersList({
               <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" />
               <path d="M21 3v5h-5" />
             </svg>
-            <span>{loading ? "Đang đồng bộ…" : "Làm mới"}</span>
+            <span>
+              {loading
+                ? t("Đang đồng bộ…", "Syncing…")
+                : t("Làm mới", "Refresh")}
+            </span>
           </button>
 
           <button
@@ -314,16 +348,19 @@ export default function UsersList({
             >
               <path d="M12 5v14M5 12h14" />
             </svg>
-            <span>Tạo tài khoản</span>
+            <span>{t("Tạo tài khoản", "Create Account")}</span>
           </button>
         </div>
       </div>
 
       {/* KPI Strip */}
-      <section className={styles.kpiGrid} aria-label="Thống kê nhanh tài khoản">
+      <section
+        className={styles.kpiGrid}
+        aria-label={t("Thống kê nhanh tài khoản", "Account summary statistics")}
+      >
         <article className={styles.kpiCard}>
           <div className={styles.kpiHeader}>
-            <span>Tổng tài khoản</span>
+            <span>{t("Tổng tài khoản", "Total Accounts")}</span>
             <span className={`${styles.kpiIcon} ${styles.kpiIconTeal}`} aria-hidden="true">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
@@ -334,12 +371,14 @@ export default function UsersList({
             </span>
           </div>
           <strong className={styles.kpiValue}>{total}</strong>
-          <p className={styles.kpiMeta}>Toàn bộ realm Keycloak</p>
+          <p className={styles.kpiMeta}>
+            {t("Toàn bộ realm Keycloak", "Across Keycloak realm")}
+          </p>
         </article>
 
         <article className={styles.kpiCard}>
           <div className={styles.kpiHeader}>
-            <span>Đang hoạt động</span>
+            <span>{t("Đang hoạt động", "Active")}</span>
             <span className={`${styles.kpiIcon} ${styles.kpiIconGreen}`} aria-hidden="true">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
@@ -348,12 +387,17 @@ export default function UsersList({
             </span>
           </div>
           <strong className={styles.kpiValue}>{stats.activeCount}</strong>
-          <p className={styles.kpiMeta}>Trên trang hiện tại ({users.length} dòng)</p>
+          <p className={styles.kpiMeta}>
+            {t(
+              `Trên trang hiện tại (${users.length} dòng)`,
+              `On current page (${users.length} rows)`,
+            )}
+          </p>
         </article>
 
         <article className={styles.kpiCard}>
           <div className={styles.kpiHeader}>
-            <span>Admin, Manager &amp; Điều hành</span>
+            <span>{t("Admin, Manager & Điều hành", "Privileged Roles")}</span>
             <span className={`${styles.kpiIcon} ${styles.kpiIconSky}`} aria-hidden="true">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
@@ -361,12 +405,14 @@ export default function UsersList({
             </span>
           </div>
           <strong className={styles.kpiValue}>{stats.privilegedCount}</strong>
-          <p className={styles.kpiMeta}>Nhân sự có vai trò quản lý</p>
+          <p className={styles.kpiMeta}>
+            {t("Nhân sự có vai trò quản lý", "Management & operations accounts")}
+          </p>
         </article>
 
         <article className={styles.kpiCard}>
           <div className={styles.kpiHeader}>
-            <span>Tạm khóa</span>
+            <span>{t("Tạm khóa", "Locked")}</span>
             <span className={`${styles.kpiIcon} ${styles.kpiIconAmber}`} aria-hidden="true">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <circle cx="12" cy="12" r="10" />
@@ -375,7 +421,9 @@ export default function UsersList({
             </span>
           </div>
           <strong className={styles.kpiValue}>{stats.inactiveCount}</strong>
-          <p className={styles.kpiMeta}>Tài khoản đang vô hiệu hóa</p>
+          <p className={styles.kpiMeta}>
+            {t("Tài khoản đang vô hiệu hóa", "Currently disabled accounts")}
+          </p>
         </article>
       </section>
 
@@ -387,7 +435,7 @@ export default function UsersList({
             type="button"
             onClick={() => setNotice(null)}
             className={styles.bannerClose}
-            aria-label="Đóng thông báo"
+            aria-label={t("Đóng thông báo", "Dismiss notice")}
           >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
               <path d="M18 6 6 18" />
@@ -400,10 +448,10 @@ export default function UsersList({
       {error && (
         <div className={styles.errorBanner} role="alert">
           <div>
-            <strong>Thông báo lỗi:</strong> {error}
+            <strong>{t("Thông báo lỗi:", "Error:")}</strong> {error}
           </div>
           <button type="button" onClick={() => void loadUsers()} className={styles.retryBtn}>
-            Thử lại
+            {t("Thử lại", "Retry")}
           </button>
         </div>
       )}
@@ -430,8 +478,11 @@ export default function UsersList({
             type="search"
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Tìm theo họ tên, username hoặc địa chỉ email…"
-            aria-label="Tìm kiếm người dùng"
+            placeholder={t(
+              "Tìm theo họ tên, username hoặc địa chỉ email…",
+              "Search by full name, username, or email address…",
+            )}
+            aria-label={t("Tìm kiếm người dùng", "Search users")}
             className={styles.searchInput}
           />
           {searchInput && (
@@ -439,8 +490,8 @@ export default function UsersList({
               type="button"
               onClick={() => setSearchInput("")}
               className={styles.clearSearchBtn}
-              aria-label="Xóa từ khóa tìm kiếm"
-              title="Xóa tìm kiếm"
+              aria-label={t("Xóa từ khóa tìm kiếm", "Clear search")}
+              title={t("Xóa tìm kiếm", "Clear search")}
             >
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
                 <path d="M18 6 6 18" />
@@ -450,8 +501,12 @@ export default function UsersList({
           )}
         </div>
 
-        <div className={styles.filterChips} role="group" aria-label="Bộ lọc nhanh">
-          {FILTER_CHIPS.map((chip) => {
+        <div
+          className={styles.filterChips}
+          role="group"
+          aria-label={t("Bộ lọc nhanh", "Quick filters")}
+        >
+          {filterChips.map((chip) => {
             const isSelected = activeFilter === chip.id;
             return (
               <button
@@ -474,7 +529,7 @@ export default function UsersList({
           className={styles.tableCard}
           role="status"
           aria-busy="true"
-          aria-label="Đang tải danh sách người dùng"
+          aria-label={t("Đang tải danh sách người dùng", "Loading users")}
         >
           <div className={styles.skeletonList}>
             {Array.from({ length: 6 }).map((_, idx) => (
@@ -496,15 +551,23 @@ export default function UsersList({
               <line x1="21" y1="21" x2="16.65" y2="16.65" />
             </svg>
           </div>
-          <h2>Không tìm thấy người dùng phù hợp</h2>
+          <h2>
+            {t("Không tìm thấy người dùng phù hợp", "No matching users found")}
+          </h2>
           <p>
             {debouncedSearch || activeFilter !== "all"
-              ? "Không có tài khoản nào khớp với từ khóa hoặc bộ lọc đang chọn."
-              : "Hiện chưa có tài khoản người dùng nào trong danh mục."}
+              ? t(
+                  "Không có tài khoản nào khớp với từ khóa hoặc bộ lọc đang chọn.",
+                  "No accounts match the current search keyword or filter.",
+                )
+              : t(
+                  "Hiện chưa có tài khoản người dùng nào trong danh mục.",
+                  "There are currently no user accounts in the directory.",
+                )}
           </p>
           {(debouncedSearch || activeFilter !== "all") && (
             <button type="button" onClick={handleResetFilters} className={styles.resetFilterBtn}>
-              Xóa bộ lọc tìm kiếm
+              {t("Xóa bộ lọc tìm kiếm", "Clear search filters")}
             </button>
           )}
         </div>
@@ -514,13 +577,13 @@ export default function UsersList({
             <table className={styles.table}>
               <thead>
                 <tr>
-                  <th scope="col">Người dùng</th>
-                  <th scope="col">Địa chỉ Email</th>
-                  <th scope="col">Vai trò</th>
-                  <th scope="col">Trạng thái</th>
-                  <th scope="col">Ngày tạo</th>
+                  <th scope="col">{t("Người dùng", "User")}</th>
+                  <th scope="col">{t("Địa chỉ Email", "Email Address")}</th>
+                  <th scope="col">{t("Vai trò", "Role")}</th>
+                  <th scope="col">{t("Trạng thái", "Status")}</th>
+                  <th scope="col">{t("Ngày tạo", "Created")}</th>
                   <th scope="col" className={styles.thActions}>
-                    Thao tác
+                    {t("Thao tác", "Actions")}
                   </th>
                 </tr>
               </thead>
@@ -531,7 +594,6 @@ export default function UsersList({
                   const isTargetElevated =
                     user.keycloak_role === "tms-admin" ||
                     user.keycloak_role === "tms-manager";
-                  // Manager cannot edit/reset/delete other Admin or Manager accounts (can still edit own profile)
                   const blockedByHierarchy =
                     !isCallerTopAdmin && !isSelf && isTargetElevated;
                   const canDelete = !isSelf && !blockedByHierarchy;
@@ -552,14 +614,14 @@ export default function UsersList({
                                     marginLeft: 6,
                                     padding: "1px 6px",
                                     borderRadius: 999,
-                                    background: "#F0FDFA",
-                                    color: "#0F766E",
-                                    border: "1px solid #99F6E4",
+                                    background: "var(--tms-primary-soft)",
+                                    color: "var(--tms-primary-text)",
+                                    border: "1px solid var(--tms-primary-border)",
                                     fontSize: "0.7rem",
                                     fontWeight: 700,
                                   }}
                                 >
-                                  Bạn
+                                  {t("Bạn", "You")}
                                 </span>
                               )}
                             </span>
@@ -573,7 +635,9 @@ export default function UsersList({
                         {user.email ? (
                           <span className={styles.emailText}>{user.email}</span>
                         ) : (
-                          <span className={styles.mutedDash}>Chưa cập nhật</span>
+                          <span className={styles.mutedDash}>
+                            {t("Chưa cập nhật", "Not set")}
+                          </span>
                         )}
                       </td>
                       <td>
@@ -588,11 +652,13 @@ export default function UsersList({
                           }`}
                         >
                           <span className={styles.statusDot} aria-hidden="true" />
-                          {user.is_active ? "Đang hoạt động" : "Tạm khóa"}
+                          {user.is_active
+                            ? t("Đang hoạt động", "Active")
+                            : t("Tạm khóa", "Locked")}
                         </span>
                       </td>
                       <td className={styles.dateCell}>
-                        {new Date(user.created_at).toLocaleDateString("vi-VN", {
+                        {new Date(user.created_at).toLocaleDateString(dateLocale, {
                           day: "2-digit",
                           month: "2-digit",
                           year: "numeric",
@@ -607,10 +673,15 @@ export default function UsersList({
                             disabled={actionLoading || blockedByHierarchy}
                             title={
                               blockedByHierarchy
-                                ? "Chỉ Admin cấp cao nhất mới có quyền chỉnh sửa tài khoản Admin / Manager khác"
-                                : `Sửa & Phân quyền ${user.full_name}`
+                                ? t(
+                                    "Chỉ Admin cấp cao nhất mới có quyền chỉnh sửa tài khoản Admin / Manager khác",
+                                    "Only top-level Admin can edit other Admin / Manager accounts",
+                                  )
+                                : t(
+                                    `Sửa & Phân quyền ${user.full_name}`,
+                                    `Edit & Assign Role for ${user.full_name}`,
+                                  )
                             }
-                            aria-label={`Sửa và phân quyền tài khoản ${user.full_name}`}
                           >
                             <svg
                               width="15"
@@ -627,7 +698,9 @@ export default function UsersList({
                               <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
                             </svg>
                             <span className={styles.actionLabel}>
-                              {isSelf ? "Hồ sơ" : "Sửa / Quyền"}
+                              {isSelf
+                                ? t("Hồ sơ", "Profile")
+                                : t("Sửa / Quyền", "Edit / Role")}
                             </span>
                           </button>
 
@@ -638,10 +711,15 @@ export default function UsersList({
                             disabled={actionLoading || blockedByHierarchy}
                             title={
                               blockedByHierarchy
-                                ? "Chỉ Admin cấp cao nhất mới được đặt lại mật khẩu cho Admin / Manager khác"
-                                : `Đặt lại mật khẩu cho ${user.full_name}`
+                                ? t(
+                                    "Chỉ Admin cấp cao nhất mới được đặt lại mật khẩu cho Admin / Manager khác",
+                                    "Only top-level Admin can reset passwords for other Admin / Manager accounts",
+                                  )
+                                : t(
+                                    `Đặt lại mật khẩu cho ${user.full_name}`,
+                                    `Reset password for ${user.full_name}`,
+                                  )
                             }
-                            aria-label={`Đặt lại mật khẩu cho ${user.full_name}`}
                           >
                             <svg
                               width="15"
@@ -656,7 +734,9 @@ export default function UsersList({
                             >
                               <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4" />
                             </svg>
-                            <span className={styles.actionLabel}>Mật khẩu</span>
+                            <span className={styles.actionLabel}>
+                              {t("Mật khẩu", "Password")}
+                            </span>
                           </button>
 
                           <button
@@ -666,12 +746,17 @@ export default function UsersList({
                             disabled={actionLoading || !canDelete}
                             title={
                               isSelf
-                                ? "Không thể tự xóa tài khoản đang đăng nhập"
+                                ? t(
+                                    "Không thể tự xóa tài khoản đang đăng nhập",
+                                    "Cannot delete your own active account",
+                                  )
                                 : blockedByHierarchy
-                                  ? "Chỉ Admin cấp cao nhất mới có quyền xóa tài khoản Admin / Manager"
-                                  : `Xóa ${user.full_name}`
+                                  ? t(
+                                      "Chỉ Admin cấp cao nhất mới có quyền xóa tài khoản Admin / Manager",
+                                      "Only top-level Admin can delete Admin / Manager accounts",
+                                    )
+                                  : t(`Xóa ${user.full_name}`, `Delete ${user.full_name}`)
                             }
-                            aria-label={`Xóa tài khoản ${user.full_name}`}
                           >
                             <svg
                               width="15"
@@ -700,12 +785,13 @@ export default function UsersList({
           {/* Pagination Bar */}
           <div className={styles.paginationBar}>
             <div className={styles.paginationSummary}>
-              Hiển thị <strong>{filteredUsers.length}</strong> / <strong>{total}</strong> tài khoản
+              {t("Hiển thị", "Showing")} <strong>{filteredUsers.length}</strong> /{" "}
+              <strong>{total}</strong> {t("tài khoản", "accounts")}
             </div>
 
             <div className={styles.paginationControls}>
               <label className={styles.limitLabel}>
-                <span>Hiển thị</span>
+                <span>{t("Hiển thị", "Rows")}</span>
                 <select
                   value={limit}
                   onChange={(e) => {
@@ -713,12 +799,12 @@ export default function UsersList({
                     setPage(1);
                   }}
                   className={styles.limitSelect}
-                  aria-label="Số dòng mỗi trang"
+                  aria-label={t("Số dòng mỗi trang", "Rows per page")}
                 >
-                  <option value={10}>10 dòng</option>
-                  <option value={20}>20 dòng</option>
-                  <option value={50}>50 dòng</option>
-                  <option value={100}>100 dòng</option>
+                  <option value={10}>10 {t("dòng", "rows")}</option>
+                  <option value={20}>20 {t("dòng", "rows")}</option>
+                  <option value={50}>50 {t("dòng", "rows")}</option>
+                  <option value={100}>100 {t("dòng", "rows")}</option>
                 </select>
               </label>
 
@@ -728,21 +814,20 @@ export default function UsersList({
                   onClick={() => page > 1 && setPage(page - 1)}
                   disabled={page <= 1 || loading}
                   className={styles.paginationBtn}
-                  aria-label="Trang trước"
                 >
-                  ← Trước
+                  {t("← Trước", "← Prev")}
                 </button>
                 <span className={styles.pageIndicator}>
-                  Trang <strong>{page}</strong> / <strong>{totalPages}</strong>
+                  {t("Trang", "Page")} <strong>{page}</strong> /{" "}
+                  <strong>{totalPages}</strong>
                 </span>
                 <button
                   type="button"
                   onClick={() => page < totalPages && setPage(page + 1)}
                   disabled={page >= totalPages || loading}
                   className={styles.paginationBtn}
-                  aria-label="Trang tiếp theo"
                 >
-                  Tiếp →
+                  {t("Tiếp →", "Next →")}
                 </button>
               </div>
             </div>
@@ -775,7 +860,7 @@ export default function UsersList({
 
       <DeleteConfirmDialog
         isOpen={!!deletingUser}
-        userName={deletingUser?.full_name || "Người dùng"}
+        userName={deletingUser?.full_name || t("Người dùng", "User")}
         onConfirm={handleConfirmDelete}
         onCancel={() => setDeletingUser(null)}
       />

@@ -8,10 +8,12 @@ import {
   deleteAdminGroup,
   fetchAdminGroups,
 } from "@/lib/services/adminService";
+import { useThemeLocale } from "@/app/components/ThemeLocaleContext";
 import modalStyles from "./UserEditModal.module.css";
 import styles from "./UsersList.module.css";
 
 export default function GroupsAdminPanel() {
+  const { locale, t } = useThemeLocale();
   const [payload, setPayload] = useState<AdminGroupsResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -19,15 +21,15 @@ export default function GroupsAdminPanel() {
   const [search, setSearch] = useState("");
   const [filterMode, setFilterMode] = useState<"all" | "rescue">("all");
 
-  // Rescue / Assign Owner Modal state
   const [rescuingGroup, setRescuingGroup] = useState<AdminGroupItem | null>(null);
   const [selectedNewOwnerId, setSelectedNewOwnerId] = useState("");
   const [submittingOwner, setSubmittingOwner] = useState(false);
   const [modalError, setModalError] = useState<string | null>(null);
 
-  // Inline 2-step delete confirmation
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  const dateLocale = locale === "en" ? "en-GB" : "vi-VN";
 
   const load = useCallback(async () => {
     try {
@@ -39,12 +41,12 @@ export default function GroupsAdminPanel() {
       setError(
         err instanceof Error
           ? err.message
-          : "Không thể tải danh sách nhóm làm việc",
+          : t("Không thể tải danh sách nhóm làm việc", "Unable to load workgroups"),
       );
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     void load();
@@ -52,8 +54,8 @@ export default function GroupsAdminPanel() {
 
   useEffect(() => {
     if (!notice) return;
-    const t = setTimeout(() => setNotice(null), 4500);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setNotice(null), 4500);
+    return () => clearTimeout(timer);
   }, [notice]);
 
   const filteredGroups = useMemo(() => {
@@ -100,14 +102,17 @@ export default function GroupsAdminPanel() {
       setRescuingGroup(null);
       setNotice(
         res.message ||
-          `Đã chỉ định Trưởng nhóm mới cho "${rescuingGroup.name}".`,
+          t(
+            `Đã chỉ định Trưởng nhóm mới cho "${rescuingGroup.name}".`,
+            `Assigned new Group Leader for "${rescuingGroup.name}".`,
+          ),
       );
       await load();
     } catch (err) {
       setModalError(
         err instanceof Error
           ? err.message
-          : "Không thể gán quyền Trưởng nhóm",
+          : t("Không thể gán quyền Trưởng nhóm", "Unable to assign Group Leader"),
       );
     } finally {
       setSubmittingOwner(false);
@@ -120,11 +125,18 @@ export default function GroupsAdminPanel() {
       setError(null);
       await deleteAdminGroup(group.id);
       setConfirmDeleteId(null);
-      setNotice(`Đã xóa nhóm "${group.name}" khỏi hệ thống.`);
+      setNotice(
+        t(
+          `Đã xóa nhóm "${group.name}" khỏi hệ thống.`,
+          `Deleted workgroup "${group.name}" from the system.`,
+        ),
+      );
       await load();
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Không thể xóa nhóm làm việc",
+        err instanceof Error
+          ? err.message
+          : t("Không thể xóa nhóm làm việc", "Unable to delete workgroup"),
       );
     } finally {
       setDeletingId(null);
@@ -135,11 +147,17 @@ export default function GroupsAdminPanel() {
     <div className={styles.container}>
       <div className={styles.pageHeader}>
         <div>
-          <p className={styles.pageEyebrow}>ĐIỀU PHỐI TỔ CHỨC &amp; CỨU HỘ NHÓM</p>
-          <h1 className={styles.pageTitle}>Quản lý Nhóm làm việc toàn hệ thống</h1>
+          <p className={styles.pageEyebrow}>
+            {t("ĐIỀU PHỐI TỔ CHỨC & CỨU HỘ NHÓM", "ORGANIZATION GOVERNANCE & GROUP RESCUE")}
+          </p>
+          <h1 className={styles.pageTitle}>
+            {t("Quản lý Nhóm làm việc toàn hệ thống", "Platform-Wide Workgroup Governance")}
+          </h1>
           <p className={styles.pageSubtitle}>
-            Giám sát toàn bộ các nhóm dự án, cứu hộ chỉ định Trưởng nhóm mới khi nhân sự cũ nghỉ việc
-            và dọn dẹp các nhóm không còn hoạt động.
+            {t(
+              "Giám sát toàn bộ các nhóm dự án, cứu hộ chỉ định Trưởng nhóm mới khi nhân sự cũ nghỉ việc và dọn dẹp các nhóm không còn hoạt động.",
+              "Supervise all project groups, rescue groups by assigning a new Leader when owners depart, and clean up inactive groups.",
+            )}
           </p>
         </div>
 
@@ -165,16 +183,21 @@ export default function GroupsAdminPanel() {
               <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" />
               <path d="M21 3v5h-5" />
             </svg>
-            <span>{loading ? "Đang tải…" : "Làm mới"}</span>
+            <span>
+              {loading ? t("Đang tải…", "Loading…") : t("Làm mới", "Refresh")}
+            </span>
           </button>
         </div>
       </div>
 
       {/* KPI Strip */}
-      <section className={styles.kpiGrid} aria-label="Thống kê nhóm làm việc">
+      <section
+        className={styles.kpiGrid}
+        aria-label={t("Thống kê nhóm làm việc", "Workgroup statistics")}
+      >
         <article className={styles.kpiCard}>
           <div className={styles.kpiHeader}>
-            <span>Tổng nhóm hoạt động</span>
+            <span>{t("Tổng nhóm hoạt động", "Total Active Groups")}</span>
             <span className={`${styles.kpiIcon} ${styles.kpiIconTeal}`}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
@@ -183,12 +206,14 @@ export default function GroupsAdminPanel() {
             </span>
           </div>
           <strong className={styles.kpiValue}>{payload?.totalGroups ?? 0}</strong>
-          <p className={styles.kpiMeta}>Toàn bộ không gian làm việc</p>
+          <p className={styles.kpiMeta}>
+            {t("Toàn bộ không gian làm việc", "Across entire workspace")}
+          </p>
         </article>
 
         <article className={styles.kpiCard}>
           <div className={styles.kpiHeader}>
-            <span>Lượt thành viên tham gia</span>
+            <span>{t("Lượt thành viên tham gia", "Total Memberships")}</span>
             <span className={`${styles.kpiIcon} ${styles.kpiIconGreen}`}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
@@ -199,12 +224,14 @@ export default function GroupsAdminPanel() {
           <strong className={styles.kpiValue}>
             {payload?.totalActiveMemberships ?? 0}
           </strong>
-          <p className={styles.kpiMeta}>Thành viên đang gắn trong các nhóm</p>
+          <p className={styles.kpiMeta}>
+            {t("Thành viên đang gắn trong các nhóm", "Members enrolled across groups")}
+          </p>
         </article>
 
         <article className={styles.kpiCard}>
           <div className={styles.kpiHeader}>
-            <span>Cần cứu hộ Trưởng nhóm</span>
+            <span>{t("Cần cứu hộ Trưởng nhóm", "Leader Rescue Needed")}</span>
             <span className={`${styles.kpiIcon} ${styles.kpiIconAmber}`}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
@@ -216,17 +243,22 @@ export default function GroupsAdminPanel() {
           <strong
             className={styles.kpiValue}
             style={{
-              color: (payload?.rescueNeededCount || 0) > 0 ? "#D97706" : undefined,
+              color:
+                (payload?.rescueNeededCount || 0) > 0
+                  ? "var(--tms-warning-text)"
+                  : undefined,
             }}
           >
             {payload?.rescueNeededCount ?? 0}
           </strong>
-          <p className={styles.kpiMeta}>Trưởng nhóm bị khóa hoặc đã xóa</p>
+          <p className={styles.kpiMeta}>
+            {t("Trưởng nhóm bị khóa hoặc đã xóa", "Leader account locked or deleted")}
+          </p>
         </article>
 
         <article className={styles.kpiCard}>
           <div className={styles.kpiHeader}>
-            <span>Lời mời đang chờ</span>
+            <span>{t("Lời mời đang chờ", "Pending Invitations")}</span>
             <span className={`${styles.kpiIcon} ${styles.kpiIconSky}`}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" />
@@ -237,7 +269,9 @@ export default function GroupsAdminPanel() {
           <strong className={styles.kpiValue}>
             {payload?.pendingInvitationsCount ?? 0}
           </strong>
-          <p className={styles.kpiMeta}>Lời mời vào nhóm chưa phản hồi</p>
+          <p className={styles.kpiMeta}>
+            {t("Lời mời vào nhóm chưa phản hồi", "Unanswered group invitations")}
+          </p>
         </article>
       </section>
 
@@ -248,7 +282,7 @@ export default function GroupsAdminPanel() {
             type="button"
             onClick={() => setNotice(null)}
             className={styles.bannerClose}
-            aria-label="Đóng thông báo"
+            aria-label={t("Đóng thông báo", "Dismiss notice")}
           >
             ✕
           </button>
@@ -258,10 +292,10 @@ export default function GroupsAdminPanel() {
       {error && (
         <div className={styles.errorBanner} role="alert">
           <div>
-            <strong>Lỗi:</strong> {error}
+            <strong>{t("Lỗi:", "Error:")}</strong> {error}
           </div>
           <button type="button" onClick={() => void load()} className={styles.retryBtn}>
-            Thử lại
+            {t("Thử lại", "Retry")}
           </button>
         </div>
       )}
@@ -286,7 +320,10 @@ export default function GroupsAdminPanel() {
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Tìm theo tên nhóm hoặc Trưởng nhóm…"
+            placeholder={t(
+              "Tìm theo tên nhóm hoặc Trưởng nhóm…",
+              "Search by group name or Group Leader…",
+            )}
             className={styles.searchInput}
           />
         </div>
@@ -297,14 +334,14 @@ export default function GroupsAdminPanel() {
             onClick={() => setFilterMode("all")}
             className={filterMode === "all" ? styles.chipActive : styles.chip}
           >
-            Tất cả nhóm ({payload?.data.length ?? 0})
+            {t("Tất cả nhóm", "All Groups")} ({payload?.data.length ?? 0})
           </button>
           <button
             type="button"
             onClick={() => setFilterMode("rescue")}
             className={filterMode === "rescue" ? styles.chipActive : styles.chip}
           >
-            Cần cứu hộ Trưởng nhóm ({payload?.rescueNeededCount ?? 0})
+            {t("Cần cứu hộ Trưởng nhóm", "Needs Rescue")} ({payload?.rescueNeededCount ?? 0})
           </button>
         </div>
       </div>
@@ -325,11 +362,19 @@ export default function GroupsAdminPanel() {
         </div>
       ) : filteredGroups.length === 0 ? (
         <div className={styles.emptyState}>
-          <h2>Không có nhóm làm việc nào phù hợp</h2>
+          <h2>
+            {t("Không có nhóm làm việc nào phù hợp", "No matching workgroups")}
+          </h2>
           <p>
             {filterMode === "rescue"
-              ? "Tất cả các nhóm hiện tại đều có Trưởng nhóm đang hoạt động ổn định."
-              : "Không tìm thấy nhóm khớp với từ khóa tìm kiếm."}
+              ? t(
+                  "Tất cả các nhóm hiện tại đều có Trưởng nhóm đang hoạt động ổn định.",
+                  "All current groups have an active Group Leader.",
+                )
+              : t(
+                  "Không tìm thấy nhóm khớp với từ khóa tìm kiếm.",
+                  "No groups match your search query.",
+                )}
           </p>
         </div>
       ) : (
@@ -338,13 +383,13 @@ export default function GroupsAdminPanel() {
             <table className={styles.table}>
               <thead>
                 <tr>
-                  <th scope="col">Nhóm làm việc</th>
-                  <th scope="col">Trưởng nhóm hiện tại</th>
-                  <th scope="col">Thành viên</th>
-                  <th scope="col">Dự án &amp; Công việc</th>
-                  <th scope="col">Ngày tạo</th>
+                  <th scope="col">{t("Nhóm làm việc", "Workgroup")}</th>
+                  <th scope="col">{t("Trưởng nhóm hiện tại", "Current Leader")}</th>
+                  <th scope="col">{t("Thành viên", "Members")}</th>
+                  <th scope="col">{t("Dự án & Công việc", "Projects & Tasks")}</th>
+                  <th scope="col">{t("Ngày tạo", "Created")}</th>
                   <th scope="col" className={styles.thActions}>
-                    Thao tác Quản trị
+                    {t("Thao tác Quản trị", "Admin Actions")}
                   </th>
                 </tr>
               </thead>
@@ -369,9 +414,20 @@ export default function GroupsAdminPanel() {
 
                     <td>
                       <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
-                        <span style={{ fontWeight: 600, color: "#0F172A", fontSize: "0.86rem" }}>
+                        <span
+                          style={{
+                            fontWeight: 600,
+                            color: "var(--tms-text)",
+                            fontSize: "0.86rem",
+                          }}
+                        >
                           {group.ownerFullName}{" "}
-                          <span style={{ color: "#64748B", fontWeight: 500 }}>
+                          <span
+                            style={{
+                              color: "var(--tms-text-muted)",
+                              fontWeight: 500,
+                            }}
+                          >
                             (@{group.ownerUsername})
                           </span>
                         </span>
@@ -384,18 +440,28 @@ export default function GroupsAdminPanel() {
                               width: "fit-content",
                               padding: "2px 8px",
                               borderRadius: 999,
-                              background: "#FFFBEB",
-                              color: "#B45309",
-                              border: "1px solid #FDE68A",
+                              background: "var(--tms-warning-soft)",
+                              color: "var(--tms-warning-text)",
+                              border: "1px solid var(--tms-warning-border)",
                               fontSize: "0.73rem",
                               fontWeight: 700,
                             }}
                           >
-                            ⚠ Trưởng nhóm bị khóa / đã xóa — Cần cứu hộ
+                            ⚠{" "}
+                            {t(
+                              "Trưởng nhóm bị khóa / đã xóa — Cần cứu hộ",
+                              "Leader locked / deleted — Rescue needed",
+                            )}
                           </span>
                         ) : (
-                          <span style={{ fontSize: "0.75rem", color: "#059669", fontWeight: 600 }}>
-                            ● Đang phụ trách bình thường
+                          <span
+                            style={{
+                              fontSize: "0.75rem",
+                              color: "var(--tms-success-text)",
+                              fontWeight: 600,
+                            }}
+                          >
+                            ● {t("Đang phụ trách bình thường", "Active Leader")}
                           </span>
                         )}
                       </div>
@@ -405,26 +471,43 @@ export default function GroupsAdminPanel() {
                       <span
                         style={{
                           fontWeight: 700,
-                          color: "#0F172A",
+                          color: "var(--tms-text)",
                           fontVariantNumeric: "tabular-nums",
                         }}
                       >
-                        {group.memberCount} người
+                        {group.memberCount} {t("người", "members")}
                       </span>
                     </td>
 
                     <td>
-                      <div style={{ fontSize: "0.82rem", color: "#334155", fontVariantNumeric: "tabular-nums" }}>
-                        <strong>{group.stats.projects}</strong> dự án ·{" "}
-                        <strong>{group.stats.tasks}</strong> việc (
-                        <span style={{ color: "#059669", fontWeight: 600 }}>
-                          {group.stats.completed} xong
+                      <div
+                        style={{
+                          fontSize: "0.82rem",
+                          color: "var(--tms-text-body)",
+                          fontVariantNumeric: "tabular-nums",
+                        }}
+                      >
+                        <strong>{group.stats.projects}</strong>{" "}
+                        {t("dự án", "projects")} ·{" "}
+                        <strong>{group.stats.tasks}</strong> {t("việc", "tasks")} (
+                        <span
+                          style={{
+                            color: "var(--tms-success-text)",
+                            fontWeight: 600,
+                          }}
+                        >
+                          {group.stats.completed} {t("xong", "done")}
                         </span>
                         {group.stats.overdue > 0 && (
                           <>
                             {" · "}
-                            <span style={{ color: "#DC2626", fontWeight: 600 }}>
-                              {group.stats.overdue} trễ hạn
+                            <span
+                              style={{
+                                color: "var(--tms-danger-text)",
+                                fontWeight: 600,
+                              }}
+                            >
+                              {group.stats.overdue} {t("trễ hạn", "overdue")}
                             </span>
                           </>
                         )}
@@ -433,7 +516,7 @@ export default function GroupsAdminPanel() {
                     </td>
 
                     <td className={styles.dateCell}>
-                      {new Date(group.createdAt).toLocaleDateString("vi-VN")}
+                      {new Date(group.createdAt).toLocaleDateString(dateLocale)}
                     </td>
 
                     <td className={styles.actionsCell}>
@@ -445,9 +528,9 @@ export default function GroupsAdminPanel() {
                           style={
                             group.needsRescue
                               ? {
-                                  background: "#FFFBEB",
-                                  borderColor: "#F59E0B",
-                                  color: "#B45309",
+                                  background: "var(--tms-warning-soft)",
+                                  borderColor: "var(--tms-warning-border)",
+                                  color: "var(--tms-warning-text)",
                                 }
                               : undefined
                           }
@@ -467,7 +550,9 @@ export default function GroupsAdminPanel() {
                             <polyline points="16 11 18 13 22 9" />
                           </svg>
                           <span className={styles.actionLabel}>
-                            {group.needsRescue ? "Cứu hộ nhóm" : "Đổi Trưởng nhóm"}
+                            {group.needsRescue
+                              ? t("Cứu hộ nhóm", "Rescue Group")
+                              : t("Đổi Trưởng nhóm", "Change Leader")}
                           </span>
                         </button>
 
@@ -484,14 +569,16 @@ export default function GroupsAdminPanel() {
                                 color: "#FFFFFF",
                               }}
                             >
-                              {deletingId === group.id ? "Đang xóa…" : "Xác nhận xóa?"}
+                              {deletingId === group.id
+                                ? t("Đang xóa…", "Deleting…")
+                                : t("Xác nhận xóa?", "Confirm delete?")}
                             </button>
                             <button
                               type="button"
                               className={styles.actionBtn}
                               onClick={() => setConfirmDeleteId(null)}
                             >
-                              Hủy
+                              {t("Hủy", "Cancel")}
                             </button>
                           </>
                         ) : (
@@ -499,8 +586,8 @@ export default function GroupsAdminPanel() {
                             type="button"
                             className={`${styles.actionBtn} ${styles.deleteBtn}`}
                             onClick={() => setConfirmDeleteId(group.id)}
-                            title={`Xóa nhóm ${group.name}`}
-                            aria-label={`Xóa nhóm ${group.name}`}
+                            title={t(`Xóa nhóm ${group.name}`, `Delete group ${group.name}`)}
+                            aria-label={t(`Xóa nhóm ${group.name}`, `Delete group ${group.name}`)}
                           >
                             <svg
                               width="15"
@@ -541,14 +628,18 @@ export default function GroupsAdminPanel() {
           >
             <div className={modalStyles.header}>
               <div>
-                <h2>Chỉ định Trưởng nhóm mới</h2>
-                <p className={modalStyles.subHandle}>Nhóm: {rescuingGroup.name}</p>
+                <h2>
+                  {t("Chỉ định Trưởng nhóm mới", "Assign New Group Leader")}
+                </h2>
+                <p className={modalStyles.subHandle}>
+                  {t("Nhóm:", "Group:")} {rescuingGroup.name}
+                </p>
               </div>
               <button
                 type="button"
                 className={modalStyles.closeBtn}
                 onClick={() => !submittingOwner && setRescuingGroup(null)}
-                aria-label="Đóng hộp thoại"
+                aria-label={t("Đóng hộp thoại", "Close dialog")}
               >
                 ✕
               </button>
@@ -565,57 +656,79 @@ export default function GroupsAdminPanel() {
                 style={{
                   padding: "0.75rem 0.9rem",
                   borderRadius: 8,
-                  background: "#F8FAFC",
-                  border: "1px solid #E2E8F0",
+                  background: "var(--tms-surface-subtle)",
+                  border: "1px solid var(--tms-border)",
                   fontSize: "0.83rem",
-                  color: "#334155",
+                  color: "var(--tms-text-body)",
                   lineHeight: 1.5,
                 }}
               >
-                Trưởng nhóm hiện tại:{" "}
+                {t("Trưởng nhóm hiện tại:", "Current Leader:")}{" "}
                 <strong>
                   {rescuingGroup.ownerFullName} (@{rescuingGroup.ownerUsername})
                 </strong>
-                . Khi chuyển giao, toàn bộ quyền duyệt công việc và quản lý dự án của nhóm này sẽ
-                tự động đồng bộ sang Trưởng nhóm mới.
+                .{" "}
+                {t(
+                  "Khi chuyển giao, toàn bộ quyền duyệt công việc và quản lý dự án của nhóm này sẽ tự động đồng bộ sang Trưởng nhóm mới.",
+                  "Upon transfer, all task approval and project management permissions in this group automatically sync to the new Leader.",
+                )}
               </div>
 
               <div className={modalStyles.formGroup}>
-                <label htmlFor="rescue-owner-select">Chọn Trưởng nhóm mới *</label>
+                <label htmlFor="rescue-owner-select">
+                  {t("Chọn Trưởng nhóm mới *", "Select New Group Leader *")}
+                </label>
                 <select
                   id="rescue-owner-select"
                   value={selectedNewOwnerId}
                   onChange={(e) => setSelectedNewOwnerId(e.target.value)}
                   required
                 >
-                  <option value="">-- Chọn tài khoản đảm nhận --</option>
+                  <option value="">
+                    {t("-- Chọn tài khoản đảm nhận --", "-- Select an account --")}
+                  </option>
                   {rescuingGroup.members.filter((m) => m.enabled).length > 0 && (
-                    <optgroup label="Thành viên đang có sẵn trong nhóm">
+                    <optgroup
+                      label={t(
+                        "Thành viên đang có sẵn trong nhóm",
+                        "Existing Active Group Members",
+                      )}
+                    >
                       {rescuingGroup.members
                         .filter((m) => m.enabled)
                         .map((m) => (
                           <option key={`mem-${m.userId}`} value={m.userId}>
                             {m.fullName} (@{m.username}){" "}
-                            {m.userId === rescuingGroup.ownerId ? "— Hiện tại" : ""}
+                            {m.userId === rescuingGroup.ownerId
+                              ? t("— Hiện tại", "— Current")
+                              : ""}
                           </option>
                         ))}
                     </optgroup>
                   )}
-                  <optgroup label="Tài khoản khác trên toàn hệ thống">
+                  <optgroup
+                    label={t(
+                      "Tài khoản khác trên toàn hệ thống",
+                      "Other Active Platform Accounts",
+                    )}
+                  >
                     {(payload?.availableUsers || [])
                       .filter(
                         (u) => !rescuingGroup.members.some((m) => m.userId === u.id),
                       )
                       .map((u) => (
                         <option key={`usr-${u.id}`} value={u.id}>
-                          {u.fullName} (@{u.username}) — Sẽ tự động thêm vào nhóm
+                          {u.fullName} (@{u.username}){" "}
+                          {t("— Sẽ tự động thêm vào nhóm", "— Auto-added to group")}
                         </option>
                       ))}
                   </optgroup>
                 </select>
                 <span className={modalStyles.fieldHint}>
-                  Có thể chọn thành viên có sẵn trong nhóm hoặc chỉ định bất kỳ nhân sự đang hoạt
-                  động nào trên hệ thống để tiếp quản nhóm.
+                  {t(
+                    "Có thể chọn thành viên có sẵn trong nhóm hoặc chỉ định bất kỳ nhân sự đang hoạt động nào trên hệ thống để tiếp quản nhóm.",
+                    "You can pick an existing group member or assign any active platform user to take over the group.",
+                  )}
                 </span>
               </div>
 
@@ -626,14 +739,16 @@ export default function GroupsAdminPanel() {
                   className={modalStyles.cancelBtn}
                   disabled={submittingOwner}
                 >
-                  Hủy bỏ
+                  {t("Hủy bỏ", "Cancel")}
                 </button>
                 <button
                   type="submit"
                   className={modalStyles.saveBtn}
                   disabled={submittingOwner || !selectedNewOwnerId}
                 >
-                  {submittingOwner ? "Đang bàn giao…" : "Xác nhận gán Trưởng nhóm"}
+                  {submittingOwner
+                    ? t("Đang bàn giao…", "Transferring…")
+                    : t("Xác nhận gán Trưởng nhóm", "Confirm New Leader")}
                 </button>
               </div>
             </form>
