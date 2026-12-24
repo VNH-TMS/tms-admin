@@ -7,6 +7,8 @@ import styles from "./UserEditModal.module.css";
 interface UserEditModalProps {
   user: User | null;
   isOpen: boolean;
+  currentUserId?: string;
+  currentUserRole?: "tms-admin" | "tms-manager";
   onClose: () => void;
   onSave: (
     userId: string,
@@ -23,6 +25,8 @@ interface UserEditModalProps {
 export default function UserEditModal({
   user,
   isOpen,
+  currentUserId = "",
+  currentUserRole = "tms-manager",
   onClose,
   onSave,
 }: UserEditModalProps) {
@@ -75,11 +79,27 @@ export default function UserEditModal({
     onClose();
   };
 
+  if (!isOpen || !user) {
+    return null;
+  }
+
+  const isSelf = Boolean(currentUserId && user.id === currentUserId);
+  const isCallerTopAdmin = currentUserRole === "tms-admin";
+  // ONLY highest Admin can toggle Cho phép hoạt động, and NEVER on their own account!
+  const canToggleActive = isCallerTopAdmin && !isSelf;
+  const canChangeRole =
+    !isSelf &&
+    (isCallerTopAdmin ||
+      (user.keycloak_role !== "tms-admin" &&
+        user.keycloak_role !== "tms-manager"));
+
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>,
   ) => {
     const target = e.target;
     const name = target.name;
+    if (name === "enabled" && !canToggleActive) return;
+    if (name === "role" && !canChangeRole) return;
     const value =
       target instanceof HTMLInputElement && target.type === "checkbox"
         ? target.checked
@@ -101,8 +121,8 @@ export default function UserEditModal({
         firstName: formData.firstName.trim(),
         lastName: formData.lastName.trim(),
         email: formData.email.trim(),
-        role: formData.role,
-        enabled: formData.enabled,
+        ...(canChangeRole ? { role: formData.role } : {}),
+        ...(canToggleActive ? { enabled: formData.enabled } : {}),
       });
     } catch (err) {
       setError(
@@ -115,10 +135,6 @@ export default function UserEditModal({
     }
   };
 
-  if (!isOpen || !user) {
-    return null;
-  }
-
   return (
     <div className={styles.overlay} onClick={handleClose}>
       <div
@@ -130,7 +146,9 @@ export default function UserEditModal({
       >
         <div className={styles.header}>
           <div>
-            <h2 id="edit-user-modal-title">Chỉnh sửa &amp; Phân quyền</h2>
+            <h2 id="edit-user-modal-title">
+              Chỉnh sửa &amp; Phân quyền {isSelf ? "(Tài khoản của bạn)" : ""}
+            </h2>
             {user.username && (
               <p className={styles.subHandle}>@{user.username}</p>
             )}
@@ -208,28 +226,77 @@ export default function UserEditModal({
               name="role"
               value={formData.role}
               onChange={handleChange}
+              disabled={!canChangeRole}
+              style={
+                !canChangeRole
+                  ? {
+                      background: "#F1F5F9",
+                      color: "#64748B",
+                      cursor: "not-allowed",
+                    }
+                  : undefined
+              }
             >
               <option value="tms-user">Nhân sự (Sử dụng ứng dụng công việc)</option>
               <option value="tms-operator">Điều hành (Giám sát &amp; vận hành)</option>
-              <option value="tms-admin">Quản trị viên (Toàn quyền Cổng Admin)</option>
+              {(isCallerTopAdmin ||
+                formData.role === "tms-manager" ||
+                isSelf) && (
+                <option value="tms-manager">
+                  Manager (Quản lý nhân sự &amp; nhóm trên Cổng Admin)
+                </option>
+              )}
+              {(isCallerTopAdmin ||
+                formData.role === "tms-admin" ||
+                isSelf) && (
+                <option value="tms-admin">
+                  Admin (Quyền cao nhất — Quản trị toàn hệ thống)
+                </option>
+              )}
             </select>
             <span className={styles.fieldHint}>
-              Quyền mới có hiệu lực ngay trên Keycloak SSO từ phiên làm mới tiếp theo.
+              {isSelf
+                ? "Không thể tự hạ hoặc thay đổi vai trò của chính tài khoản đang đăng nhập."
+                : !isCallerTopAdmin
+                  ? "Tài khoản Manager chỉ được phép phân quyền ở cấp Nhân sự và Điều hành."
+                  : "Quyền mới có hiệu lực ngay trên Keycloak SSO từ phiên đăng nhập kế tiếp."}
             </span>
           </div>
 
-          <label htmlFor="enabled" className={styles.statusToggleCard}>
+          <label
+            htmlFor="enabled"
+            className={styles.statusToggleCard}
+            style={
+              !canToggleActive
+                ? {
+                    background: "#F1F5F9",
+                    borderColor: "#CBD5E1",
+                    cursor: "not-allowed",
+                    opacity: 0.85,
+                  }
+                : undefined
+            }
+          >
             <input
               type="checkbox"
               id="enabled"
               name="enabled"
               checked={formData.enabled}
               onChange={handleChange}
+              disabled={!canToggleActive}
+              style={!canToggleActive ? { cursor: "not-allowed" } : undefined}
             />
             <div className={styles.statusToggleText}>
-              <strong>Cho phép hoạt động</strong>
+              <strong>
+                Cho phép hoạt động{" "}
+                {!canToggleActive ? "— Đã khóa bảo vệ" : ""}
+              </strong>
               <span>
-                Bỏ chọn để tạm khóa tài khoản (người dùng không thể đăng nhập SSO).
+                {isSelf
+                  ? "Bạn không thể tự tắt trạng thái hoạt động của chính mình để đảm bảo không bị mất quyền truy cập hệ thống."
+                  : !isCallerTopAdmin
+                    ? "Chỉ tài khoản quyền cao nhất (Admin) mới được phép tắt trạng thái hoạt động / khóa tài khoản."
+                    : "Bỏ chọn để tạm khóa tài khoản này (người dùng không thể đăng nhập SSO)."}
               </span>
             </div>
           </label>

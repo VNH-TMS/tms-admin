@@ -3,7 +3,11 @@
  * Manages Keycloak users, roles, and password resets via tms-admin BFF API
  */
 
-export type UserRole = "tms-admin" | "tms-operator" | "tms-user";
+export type UserRole =
+  | "tms-admin"
+  | "tms-manager"
+  | "tms-operator"
+  | "tms-user";
 
 export interface User {
   id: string;

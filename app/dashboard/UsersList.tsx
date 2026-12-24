@@ -17,13 +17,21 @@ import PasswordResetModal from "./PasswordResetModal";
 import DeleteConfirmDialog from "./DeleteConfirmDialog";
 import styles from "./UsersList.module.css";
 
-type FilterChip = "all" | "admin" | "operator" | "user" | "active" | "inactive";
+type FilterChip =
+  | "all"
+  | "admin"
+  | "manager"
+  | "operator"
+  | "user"
+  | "active"
+  | "inactive";
 
 const FILTER_CHIPS: Array<{ id: FilterChip; label: string }> = [
   { id: "all", label: "Tất cả" },
   { id: "active", label: "Đang hoạt động" },
   { id: "inactive", label: "Tạm khóa" },
-  { id: "admin", label: "Quản trị viên" },
+  { id: "admin", label: "Admin" },
+  { id: "manager", label: "Manager" },
   { id: "operator", label: "Điều hành" },
   { id: "user", label: "Nhân sự" },
 ];
@@ -31,7 +39,9 @@ const FILTER_CHIPS: Array<{ id: FilterChip; label: string }> = [
 function getRoleMeta(role: string): { label: string; className: string } {
   switch (role) {
     case "tms-admin":
-      return { label: "Quản trị viên", className: styles.roleAdmin };
+      return { label: "Admin", className: styles.roleAdmin };
+    case "tms-manager":
+      return { label: "Manager", className: styles.roleManager };
     case "tms-operator":
       return { label: "Điều hành", className: styles.roleOperator };
     default:
@@ -50,7 +60,15 @@ function getInitials(fullName: string, email: string): string {
   return source.slice(0, 2).toUpperCase();
 }
 
-export default function UsersList() {
+interface UsersListProps {
+  currentUserId?: string;
+  currentUserRole?: "tms-admin" | "tms-manager";
+}
+
+export default function UsersList({
+  currentUserId = "",
+  currentUserRole = "tms-manager",
+}: UsersListProps) {
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -66,6 +84,8 @@ export default function UsersList() {
   const [resettingUser, setResettingUser] = useState<User | null>(null);
   const [deletingUser, setDeletingUser] = useState<User | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
+
+  const isCallerTopAdmin = currentUserRole === "tms-admin";
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -117,6 +137,8 @@ export default function UsersList() {
           return !u.is_active;
         case "admin":
           return u.keycloak_role === "tms-admin";
+        case "manager":
+          return u.keycloak_role === "tms-manager";
         case "operator":
           return u.keycloak_role === "tms-operator";
         case "user":
@@ -132,7 +154,9 @@ export default function UsersList() {
     const inactiveCount = users.length - activeCount;
     const privilegedCount = users.filter(
       (u) =>
-        u.keycloak_role === "tms-admin" || u.keycloak_role === "tms-operator",
+        u.keycloak_role === "tms-admin" ||
+        u.keycloak_role === "tms-manager" ||
+        u.keycloak_role === "tms-operator",
     ).length;
     return { activeCount, inactiveCount, privilegedCount };
   }, [users]);
@@ -236,11 +260,14 @@ export default function UsersList() {
       {/* Page Title & Action Header */}
       <div className={styles.pageHeader}>
         <div>
-          <p className={styles.pageEyebrow}>ĐỊNH DANH &amp; TRUY CẬP KEYCLOAK</p>
+          <p className={styles.pageEyebrow}>
+            PHÂN CẤP ĐỊNH DANH: ADMIN &gt; MANAGER &gt; ĐIỀU HÀNH &gt; NHÂN SỰ
+          </p>
           <h1 className={styles.pageTitle}>Quản lý người dùng &amp; Phân quyền</h1>
           <p className={styles.pageSubtitle}>
-            Tạo tài khoản nhân sự mới, cấp quyền Quản trị / Điều hành, đặt lại mật khẩu và kiểm soát
-            trạng thái đăng nhập SSO.
+            Cấp quyền theo phân bậc chặt chẽ: quyền cao nhất <strong>Admin</strong> quản trị toàn bộ
+            (kể cả <strong>Manager</strong>), và không tài khoản nào được tự tắt trạng thái hoạt động
+            của chính mình.
           </p>
         </div>
 
@@ -326,7 +353,7 @@ export default function UsersList() {
 
         <article className={styles.kpiCard}>
           <div className={styles.kpiHeader}>
-            <span>Quản trị &amp; Điều hành</span>
+            <span>Admin, Manager &amp; Điều hành</span>
             <span className={`${styles.kpiIcon} ${styles.kpiIconSky}`} aria-hidden="true">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
@@ -334,7 +361,7 @@ export default function UsersList() {
             </span>
           </div>
           <strong className={styles.kpiValue}>{stats.privilegedCount}</strong>
-          <p className={styles.kpiMeta}>Vai trò Admin / Điều hành</p>
+          <p className={styles.kpiMeta}>Nhân sự có vai trò quản lý</p>
         </article>
 
         <article className={styles.kpiCard}>
@@ -500,6 +527,15 @@ export default function UsersList() {
               <tbody>
                 {filteredUsers.map((user) => {
                   const roleMeta = getRoleMeta(user.keycloak_role);
+                  const isSelf = Boolean(currentUserId && user.id === currentUserId);
+                  const isTargetElevated =
+                    user.keycloak_role === "tms-admin" ||
+                    user.keycloak_role === "tms-manager";
+                  // Manager cannot edit/reset/delete other Admin or Manager accounts (can still edit own profile)
+                  const blockedByHierarchy =
+                    !isCallerTopAdmin && !isSelf && isTargetElevated;
+                  const canDelete = !isSelf && !blockedByHierarchy;
+
                   return (
                     <tr key={user.id} className={styles.row}>
                       <td>
@@ -508,7 +544,25 @@ export default function UsersList() {
                             {getInitials(user.full_name, user.email)}
                           </span>
                           <div className={styles.userCellInfo}>
-                            <span className={styles.userFullName}>{user.full_name}</span>
+                            <span className={styles.userFullName}>
+                              {user.full_name}
+                              {isSelf && (
+                                <span
+                                  style={{
+                                    marginLeft: 6,
+                                    padding: "1px 6px",
+                                    borderRadius: 999,
+                                    background: "#F0FDFA",
+                                    color: "#0F766E",
+                                    border: "1px solid #99F6E4",
+                                    fontSize: "0.7rem",
+                                    fontWeight: 700,
+                                  }}
+                                >
+                                  Bạn
+                                </span>
+                              )}
+                            </span>
                             {user.username && (
                               <span className={styles.userHandle}>@{user.username}</span>
                             )}
@@ -550,8 +604,12 @@ export default function UsersList() {
                             type="button"
                             className={styles.actionBtn}
                             onClick={() => setEditingUser(user)}
-                            disabled={actionLoading}
-                            title={`Sửa & Phân quyền ${user.full_name}`}
+                            disabled={actionLoading || blockedByHierarchy}
+                            title={
+                              blockedByHierarchy
+                                ? "Chỉ Admin cấp cao nhất mới có quyền chỉnh sửa tài khoản Admin / Manager khác"
+                                : `Sửa & Phân quyền ${user.full_name}`
+                            }
                             aria-label={`Sửa và phân quyền tài khoản ${user.full_name}`}
                           >
                             <svg
@@ -568,15 +626,21 @@ export default function UsersList() {
                               <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
                               <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
                             </svg>
-                            <span className={styles.actionLabel}>Sửa / Quyền</span>
+                            <span className={styles.actionLabel}>
+                              {isSelf ? "Hồ sơ" : "Sửa / Quyền"}
+                            </span>
                           </button>
 
                           <button
                             type="button"
                             className={styles.actionBtn}
                             onClick={() => setResettingUser(user)}
-                            disabled={actionLoading}
-                            title={`Đặt lại mật khẩu cho ${user.full_name}`}
+                            disabled={actionLoading || blockedByHierarchy}
+                            title={
+                              blockedByHierarchy
+                                ? "Chỉ Admin cấp cao nhất mới được đặt lại mật khẩu cho Admin / Manager khác"
+                                : `Đặt lại mật khẩu cho ${user.full_name}`
+                            }
                             aria-label={`Đặt lại mật khẩu cho ${user.full_name}`}
                           >
                             <svg
@@ -598,9 +662,15 @@ export default function UsersList() {
                           <button
                             type="button"
                             className={`${styles.actionBtn} ${styles.deleteBtn}`}
-                            onClick={() => setDeletingUser(user)}
-                            disabled={actionLoading}
-                            title={`Xóa ${user.full_name}`}
+                            onClick={() => canDelete && setDeletingUser(user)}
+                            disabled={actionLoading || !canDelete}
+                            title={
+                              isSelf
+                                ? "Không thể tự xóa tài khoản đang đăng nhập"
+                                : blockedByHierarchy
+                                  ? "Chỉ Admin cấp cao nhất mới có quyền xóa tài khoản Admin / Manager"
+                                  : `Xóa ${user.full_name}`
+                            }
                             aria-label={`Xóa tài khoản ${user.full_name}`}
                           >
                             <svg
@@ -682,6 +752,7 @@ export default function UsersList() {
 
       <UserCreateModal
         isOpen={showCreateModal}
+        currentUserRole={currentUserRole}
         onClose={() => setShowCreateModal(false)}
         onCreate={handleCreateUser}
       />
@@ -689,6 +760,8 @@ export default function UsersList() {
       <UserEditModal
         user={editingUser}
         isOpen={!!editingUser}
+        currentUserId={currentUserId}
+        currentUserRole={currentUserRole}
         onClose={() => setEditingUser(null)}
         onSave={handleSaveUser}
       />

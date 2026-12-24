@@ -6,6 +6,7 @@ import styles from "./UserEditModal.module.css";
 
 interface UserCreateModalProps {
   isOpen: boolean;
+  currentUserRole?: "tms-admin" | "tms-manager";
   onClose: () => void;
   onCreate: (payload: {
     username: string;
@@ -20,6 +21,7 @@ interface UserCreateModalProps {
 
 export default function UserCreateModal({
   isOpen,
+  currentUserRole = "tms-manager",
   onClose,
   onCreate,
 }: UserCreateModalProps) {
@@ -32,6 +34,8 @@ export default function UserCreateModal({
   const [role, setRole] = useState<UserRole>("tms-user");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const isCallerTopAdmin = currentUserRole === "tms-admin";
 
   useEffect(() => {
     if (!isOpen) return;
@@ -203,7 +207,12 @@ export default function UserCreateModal({
               >
                 <option value="tms-user">Nhân sự</option>
                 <option value="tms-operator">Điều hành</option>
-                <option value="tms-admin">Quản trị viên</option>
+                {isCallerTopAdmin && (
+                  <>
+                    <option value="tms-manager">Manager</option>
+                    <option value="tms-admin">Admin (Cao nhất)</option>
+                  </>
+                )}
               </select>
             </div>
           </div>

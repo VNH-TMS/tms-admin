@@ -34,10 +34,40 @@ export async function POST(
     }
 
     const adminToken = await getKeycloakServiceToken();
-    const userRes = await fetch(
-      `${KEYCLOAK_URL}/admin/realms/${KEYCLOAK_REALM}/users/${userId}`,
-      { headers: { Authorization: `Bearer ${adminToken}` }, cache: "no-store" },
-    );
+    const [userRes, rolesRes] = await Promise.all([
+      fetch(`${KEYCLOAK_URL}/admin/realms/${KEYCLOAK_REALM}/users/${userId}`, {
+        headers: { Authorization: `Bearer ${adminToken}` },
+        cache: "no-store",
+      }),
+      fetch(
+        `${KEYCLOAK_URL}/admin/realms/${KEYCLOAK_REALM}/users/${userId}/role-mappings/realm`,
+        {
+          headers: { Authorization: `Bearer ${adminToken}` },
+          cache: "no-store",
+        },
+      ),
+    ]);
+
+    if (identity.role === "tms-manager" && userId !== identity.sub && rolesRes.ok) {
+      const targetRoles = (await rolesRes.json()) as Array<{ name: string }>;
+      const names = new Set(targetRoles.map((r) => r.name));
+      const isTargetElevated =
+        names.has("tms-admin") ||
+        names.has("tms admin") ||
+        names.has("admin") ||
+        names.has("tms-manager") ||
+        names.has("manager");
+      if (isTargetElevated) {
+        return NextResponse.json(
+          {
+            error:
+              "Tài khoản Manager không được đặt lại mật khẩu của tài khoản Admin hoặc Manager khác",
+          },
+          { status: 403 },
+        );
+      }
+    }
+
     const targetUser = userRes.ok
       ? ((await userRes.json()) as { username?: string; email?: string })
       : null;

@@ -7,7 +7,11 @@ import {
   recordAdminAudit,
 } from "@/lib/admin-backend";
 
-export type AdminUserRole = "tms-admin" | "tms-operator" | "tms-user";
+export type AdminUserRole =
+  | "tms-admin"
+  | "tms-manager"
+  | "tms-operator"
+  | "tms-user";
 
 interface KeycloakUser {
   id: string;
@@ -25,6 +29,26 @@ interface KeycloakRoleRep {
   id: string;
   name: string;
   description?: string;
+}
+
+const ROLE_RANK: Record<AdminUserRole, number> = {
+  "tms-admin": 4,
+  "tms-manager": 3,
+  "tms-operator": 2,
+  "tms-user": 1,
+};
+
+function getRoleVietnameseLabel(role: AdminUserRole | string): string {
+  switch (role) {
+    case "tms-admin":
+      return "Admin";
+    case "tms-manager":
+      return "Manager";
+    case "tms-operator":
+      return "Điều hành";
+    default:
+      return "Nhân sự";
+  }
 }
 
 async function fetchRoleUserIds(
@@ -53,18 +77,54 @@ async function fetchRoleUserIds(
 
 async function fetchAllPrivilegeSets(adminToken: string): Promise<{
   adminIds: Set<string>;
+  managerIds: Set<string>;
   operatorIds: Set<string>;
 }> {
-  const [adminA, adminB, operatorIds] = await Promise.all([
-    fetchRoleUserIds(adminToken, "admin"),
-    fetchRoleUserIds(adminToken, "tms-admin"),
-    fetchRoleUserIds(adminToken, "tms-operator"),
-  ]);
+  const [adminA, adminB, adminC, managerA, managerB, operatorIds] =
+    await Promise.all([
+      fetchRoleUserIds(adminToken, "admin"),
+      fetchRoleUserIds(adminToken, "tms-admin"),
+      fetchRoleUserIds(adminToken, "tms admin"),
+      fetchRoleUserIds(adminToken, "tms-manager"),
+      fetchRoleUserIds(adminToken, "manager"),
+      fetchRoleUserIds(adminToken, "tms-operator"),
+    ]);
   const adminIds = new Set<string>([
     ...Array.from(adminA),
     ...Array.from(adminB),
+    ...Array.from(adminC),
   ]);
-  return { adminIds, operatorIds };
+  const managerIds = new Set<string>([
+    ...Array.from(managerA),
+    ...Array.from(managerB),
+  ]);
+  return { adminIds, managerIds, operatorIds };
+}
+
+async function getTargetEffectiveRole(
+  adminToken: string,
+  userId: string,
+): Promise<AdminUserRole> {
+  const res = await fetch(
+    `${KEYCLOAK_URL}/admin/realms/${KEYCLOAK_REALM}/users/${userId}/role-mappings/realm`,
+    {
+      headers: { Authorization: `Bearer ${adminToken}` },
+      cache: "no-store",
+    },
+  );
+  if (!res.ok) return "tms-user";
+  const roles = (await res.json()) as KeycloakRoleRep[];
+  const names = new Set(roles.map((r) => r.name));
+  if (names.has("tms-admin") || names.has("tms admin") || names.has("admin")) {
+    return "tms-admin";
+  }
+  if (names.has("tms-manager") || names.has("manager")) {
+    return "tms-manager";
+  }
+  if (names.has("tms-operator")) {
+    return "tms-operator";
+  }
+  return "tms-user";
 }
 
 async function syncUserRealmRole(
@@ -99,7 +159,14 @@ async function syncUserRealmRole(
   }
 
   const currentNames = new Set(currentRoles.map((r) => r.name));
-  const managedPrivilegedNames = ["admin", "tms-admin", "tms-operator"];
+  const managedPrivilegedNames = [
+    "admin",
+    "tms-admin",
+    "tms admin",
+    "tms-manager",
+    "manager",
+    "tms-operator",
+  ];
 
   const desiredAddNames: string[] = [];
   const desiredRemoveNames: string[] = [];
@@ -107,10 +174,19 @@ async function syncUserRealmRole(
   if (targetRole === "tms-admin") {
     if (byName.has("admin")) desiredAddNames.push("admin");
     if (byName.has("tms-admin")) desiredAddNames.push("tms-admin");
-    desiredRemoveNames.push("tms-operator");
+    desiredRemoveNames.push("tms-manager", "manager", "tms-operator");
+  } else if (targetRole === "tms-manager") {
+    if (byName.has("tms-manager")) desiredAddNames.push("tms-manager");
+    desiredRemoveNames.push("admin", "tms-admin", "tms admin", "tms-operator");
   } else if (targetRole === "tms-operator") {
     if (byName.has("tms-operator")) desiredAddNames.push("tms-operator");
-    desiredRemoveNames.push("admin", "tms-admin");
+    desiredRemoveNames.push(
+      "admin",
+      "tms-admin",
+      "tms admin",
+      "tms-manager",
+      "manager",
+    );
   } else {
     if (byName.has("user")) desiredAddNames.push("user");
     desiredRemoveNames.push(...managedPrivilegedNames);
@@ -157,15 +233,34 @@ async function syncUserRealmRole(
 
 function transformKeycloakUser(
   kcUser: KeycloakUser,
-  adminIds?: Set<string>,
-  operatorIds?: Set<string>,
+  sets: {
+    adminIds: Set<string>;
+    managerIds: Set<string>;
+    operatorIds: Set<string>;
+  },
 ) {
   const isAdmin =
-    adminIds?.has(kcUser.id) ||
+    sets.adminIds.has(kcUser.id) ||
     kcUser.realmRoles?.includes("tms-admin") ||
     kcUser.realmRoles?.includes("admin");
+  const isManager =
+    !isAdmin &&
+    (sets.managerIds.has(kcUser.id) ||
+      kcUser.realmRoles?.includes("tms-manager") ||
+      kcUser.realmRoles?.includes("manager"));
   const isOperator =
-    operatorIds?.has(kcUser.id) || kcUser.realmRoles?.includes("tms-operator");
+    !isAdmin &&
+    !isManager &&
+    (sets.operatorIds.has(kcUser.id) ||
+      kcUser.realmRoles?.includes("tms-operator"));
+
+  const resolvedRole: AdminUserRole = isAdmin
+    ? "tms-admin"
+    : isManager
+      ? "tms-manager"
+      : isOperator
+        ? "tms-operator"
+        : "tms-user";
 
   return {
     id: kcUser.id,
@@ -177,22 +272,12 @@ function transformKeycloakUser(
     full_name:
       `${kcUser.firstName || ""} ${kcUser.lastName || ""}`.trim() ||
       kcUser.username,
-    keycloak_role: (isAdmin
-      ? "tms-admin"
-      : isOperator
-        ? "tms-operator"
-        : "tms-user") as AdminUserRole,
+    keycloak_role: resolvedRole,
     is_active: kcUser.enabled,
     email_verified: Boolean(kcUser.emailVerified),
     created_at: new Date(kcUser.createdTimestamp || Date.now()).toISOString(),
     updated_at: new Date(kcUser.createdTimestamp || Date.now()).toISOString(),
   };
-}
-
-function getRoleVietnameseLabel(role: string): string {
-  if (role === "tms-admin") return "Quản trị viên";
-  if (role === "tms-operator") return "Điều hành";
-  return "Nhân sự";
 }
 
 export async function GET(request: NextRequest) {
@@ -249,13 +334,7 @@ export async function GET(request: NextRequest) {
     );
 
     return NextResponse.json({
-      data: users.map((u) =>
-        transformKeycloakUser(
-          u,
-          privilegeSets.adminIds,
-          privilegeSets.operatorIds,
-        ),
-      ),
+      data: users.map((u) => transformKeycloakUser(u, privilegeSets)),
       total,
       page,
       limit,
@@ -293,9 +372,25 @@ export async function POST(request: NextRequest) {
     const temporaryPassword = Boolean(body.temporaryPassword);
     const enabled = body.enabled !== false;
     const role: AdminUserRole =
-      body.role === "tms-admin" || body.role === "tms-operator"
+      body.role === "tms-admin" ||
+      body.role === "tms-manager" ||
+      body.role === "tms-operator"
         ? body.role
         : "tms-user";
+
+    // Hierarchy check: Manager can only create Nhân sự or Điều hành
+    if (
+      identity.role === "tms-manager" &&
+      (role === "tms-admin" || role === "tms-manager")
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "Tài khoản Manager chỉ được phép tạo tài khoản cấp Nhân sự hoặc Điều hành",
+        },
+        { status: 403 },
+      );
+    }
 
     if (!username || username.length < 3) {
       return NextResponse.json(
@@ -362,7 +457,6 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Extract created user ID from Location header or query by username
     const location = createRes.headers.get("location") || "";
     let createdUserId = location.split("/").pop() || "";
 
@@ -388,11 +482,7 @@ export async function POST(request: NextRequest) {
     ]);
 
     const kcUser = (await userRes.json()) as KeycloakUser;
-    const transformed = transformKeycloakUser(
-      kcUser,
-      privilegeSets.adminIds,
-      privilegeSets.operatorIds,
-    );
+    const transformed = transformKeycloakUser(kcUser, privilegeSets);
 
     await recordAdminAudit(identity, {
       action: "USER_CREATED",
@@ -419,7 +509,9 @@ export async function POST(request: NextRequest) {
 }
 
 /**
- * Update user information & role
+ * Update user information, active state & role with strict hierarchy enforcement:
+ * - Admin (highest): manages everyone below; NEVER allowed to disable or demote self.
+ * - Manager: manages lower roles (Điều hành / Nhân sự) profile & roles; NEVER allowed to toggle enabled (lock/unlock) or touch Admin / Manager accounts.
  */
 export async function PUT(request: NextRequest) {
   const identity = await getVerifiedAdminUser(request);
@@ -445,29 +537,17 @@ export async function PUT(request: NextRequest) {
       );
     }
 
-    if (userId === identity.sub) {
-      if (enabled === false) {
-        return NextResponse.json(
-          { error: "Không thể tự vô hiệu hóa tài khoản Quản trị viên đang đăng nhập" },
-          { status: 400 },
-        );
-      }
-      if (role && role !== "tms-admin") {
-        return NextResponse.json(
-          { error: "Không thể tự hạ quyền Quản trị viên của chính bạn" },
-          { status: 400 },
-        );
-      }
-    }
-
     const adminToken = await getKeycloakServiceToken();
     const updateEndpoint = `${KEYCLOAK_URL}/admin/realms/${KEYCLOAK_REALM}/users/${userId}`;
 
-    // Read current representation first so Keycloak PUT doesn't wipe existing fields
-    const currentRes = await fetch(updateEndpoint, {
-      headers: { Authorization: `Bearer ${adminToken}` },
-      cache: "no-store",
-    });
+    const [currentRes, targetCurrentRole] = await Promise.all([
+      fetch(updateEndpoint, {
+        headers: { Authorization: `Bearer ${adminToken}` },
+        cache: "no-store",
+      }),
+      getTargetEffectiveRole(adminToken, userId),
+    ]);
+
     if (!currentRes.ok) {
       return NextResponse.json(
         { error: "Không tìm thấy người dùng trên Keycloak" },
@@ -475,6 +555,62 @@ export async function PUT(request: NextRequest) {
       );
     }
     const currentKcUser = (await currentRes.json()) as KeycloakUser;
+    const isSelf = userId === identity.sub;
+
+    // 1. Self-protection: NO ONE (including highest Admin) can turn off their own active status or change their own role
+    if (isSelf) {
+      if (enabled !== undefined && enabled !== currentKcUser.enabled) {
+        return NextResponse.json(
+          {
+            error:
+              "Không thể tự tắt trạng thái hoạt động của chính tài khoản bạn đang đăng nhập",
+          },
+          { status: 403 },
+        );
+      }
+      if (role && role !== targetCurrentRole) {
+        return NextResponse.json(
+          {
+            error: "Không thể tự thay đổi hoặc hạ vai trò của chính bạn",
+          },
+          { status: 403 },
+        );
+      }
+    } else {
+      // 2. Hierarchy protection when editing another user
+      const callerRank = ROLE_RANK[identity.role];
+      const targetRank = ROLE_RANK[targetCurrentRole];
+
+      if (identity.role === "tms-manager") {
+        if (targetRank >= callerRank) {
+          return NextResponse.json(
+            {
+              error:
+                "Tài khoản Manager không có quyền chỉnh sửa tài khoản cấp Admin hoặc Manager khác",
+            },
+            { status: 403 },
+          );
+        }
+        if (enabled !== undefined && enabled !== currentKcUser.enabled) {
+          return NextResponse.json(
+            {
+              error:
+                "Chỉ tài khoản quyền cao nhất (Admin) mới có quyền khóa hoặc tắt trạng thái hoạt động",
+            },
+            { status: 403 },
+          );
+        }
+        if (role && ROLE_RANK[role] >= callerRank) {
+          return NextResponse.json(
+            {
+              error:
+                "Tài khoản Manager chỉ được phép phân quyền cấp Nhân sự hoặc Điều hành",
+            },
+            { status: 403 },
+          );
+        }
+      }
+    }
 
     const updateData: Record<string, unknown> = {
       username: currentKcUser.username,
@@ -483,7 +619,10 @@ export async function PUT(request: NextRequest) {
       lastName:
         lastName !== undefined ? lastName : currentKcUser.lastName || "",
       email: email !== undefined ? email : currentKcUser.email || "",
-      enabled: enabled !== undefined ? enabled : currentKcUser.enabled,
+      enabled:
+        !isSelf && identity.role === "tms-admin" && enabled !== undefined
+          ? enabled
+          : currentKcUser.enabled,
       emailVerified: currentKcUser.emailVerified,
     };
 
@@ -509,9 +648,12 @@ export async function PUT(request: NextRequest) {
     }
 
     if (
-      role === "tms-admin" ||
-      role === "tms-operator" ||
-      role === "tms-user"
+      !isSelf &&
+      role &&
+      (role === "tms-admin" ||
+        role === "tms-manager" ||
+        role === "tms-operator" ||
+        role === "tms-user")
     ) {
       await syncUserRealmRole(adminToken, userId, role);
     }
@@ -525,18 +667,21 @@ export async function PUT(request: NextRequest) {
     ]);
 
     const updatedUser = (await userResponse.json()) as KeycloakUser;
-    const transformed = transformKeycloakUser(
-      updatedUser,
-      privilegeSets.adminIds,
-      privilegeSets.operatorIds,
-    );
+    const transformed = transformKeycloakUser(updatedUser, privilegeSets);
 
     const changes: string[] = [];
-    if (enabled !== undefined && enabled !== currentKcUser.enabled) {
+    if (
+      !isSelf &&
+      identity.role === "tms-admin" &&
+      enabled !== undefined &&
+      enabled !== currentKcUser.enabled
+    ) {
       changes.push(enabled ? "Mở khóa tài khoản" : "Tạm khóa tài khoản");
     }
-    if (role) {
-      changes.push(`Vai trò: ${getRoleVietnameseLabel(transformed.keycloak_role)}`);
+    if (!isSelf && role && role !== targetCurrentRole) {
+      changes.push(
+        `Đổi vai trò: ${getRoleVietnameseLabel(targetCurrentRole)} → ${getRoleVietnameseLabel(transformed.keycloak_role)}`,
+      );
     }
     if (
       (firstName !== undefined && firstName !== (currentKcUser.firstName || "")) ||
@@ -573,7 +718,7 @@ export async function PUT(request: NextRequest) {
 }
 
 /**
- * Delete user
+ * Delete user (strictly respects Admin > Manager hierarchy and blocks self-deletion)
  */
 export async function DELETE(request: NextRequest) {
   const identity = await getVerifiedAdminUser(request);
@@ -592,18 +737,35 @@ export async function DELETE(request: NextRequest) {
 
     if (userId === identity.sub) {
       return NextResponse.json(
-        { error: "Không thể tự xóa tài khoản Quản trị viên đang đăng nhập" },
-        { status: 400 },
+        { error: "Không thể tự xóa chính tài khoản bạn đang đăng nhập" },
+        { status: 403 },
       );
     }
 
     const adminToken = await getKeycloakServiceToken();
     const userUrl = `${KEYCLOAK_URL}/admin/realms/${KEYCLOAK_REALM}/users/${userId}`;
 
-    const targetRes = await fetch(userUrl, {
-      headers: { Authorization: `Bearer ${adminToken}` },
-      cache: "no-store",
-    });
+    const [targetRes, targetRole] = await Promise.all([
+      fetch(userUrl, {
+        headers: { Authorization: `Bearer ${adminToken}` },
+        cache: "no-store",
+      }),
+      getTargetEffectiveRole(adminToken, userId),
+    ]);
+
+    if (
+      identity.role === "tms-manager" &&
+      ROLE_RANK[targetRole] >= ROLE_RANK["tms-manager"]
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "Tài khoản Manager không có quyền xóa tài khoản cấp Admin hoặc Manager",
+        },
+        { status: 403 },
+      );
+    }
+
     const targetUser = targetRes.ok
       ? ((await targetRes.json()) as KeycloakUser)
       : null;
@@ -627,7 +789,7 @@ export async function DELETE(request: NextRequest) {
       targetLabel: targetUser
         ? `@${targetUser.username} (${targetUser.email || ""})`
         : userId,
-      details: "Đã xóa vĩnh viễn tài khoản khỏi Keycloak SSO",
+      details: `Đã xóa tài khoản (${getRoleVietnameseLabel(targetRole)}) khỏi Keycloak SSO`,
     });
 
     return NextResponse.json({

@@ -5,7 +5,8 @@ const KEYCLOAK_REALM = process.env.NEXT_PUBLIC_KEYCLOAK_REALM || "tms";
 const KEYCLOAK_CLIENT_ID = process.env.NEXT_PUBLIC_KEYCLOAK_CLIENT_ID || "tms-admin";
 const KEYCLOAK_CLIENT_SECRET = process.env.KEYCLOAK_CLIENT_SECRET || "";
 const KEYCLOAK_ADMIN_ROLES =
-  process.env.KEYCLOAK_ADMIN_ROLES || "tms-admin,tms admin,admin";
+  process.env.KEYCLOAK_ADMIN_ROLES ||
+  "tms-admin,tms admin,admin,tms-manager,manager";
 
 let jwksCache: ReturnType<typeof createRemoteJWKSet> | null = null;
 function getKeycloakJwks() {
@@ -212,7 +213,31 @@ function parseJwtPayload(token: string): JwtPayload | null {
 
 export { parseJwtPayload };
 
+function extractPayloadRoleSet(payload: JwtPayload | null): Set<string> {
+  if (!payload) return new Set();
+  const realmRoles = Array.isArray(payload.realm_access?.roles)
+    ? (payload.realm_access?.roles ?? [])
+    : [];
+  const clientRoles = Array.isArray(payload.resource_access?.[KEYCLOAK_CLIENT_ID]?.roles)
+    ? (payload.resource_access?.[KEYCLOAK_CLIENT_ID]?.roles ?? [])
+    : [];
+  return new Set<string>([...realmRoles, ...clientRoles]);
+}
+
+function resolvePortalRole(payload: JwtPayload | null): "tms-admin" | "tms-manager" | null {
+  const roles = extractPayloadRoleSet(payload);
+  if (roles.has("tms-admin") || roles.has("tms admin") || roles.has("admin")) {
+    return "tms-admin";
+  }
+  if (roles.has("tms-manager") || roles.has("manager")) {
+    return "tms-manager";
+  }
+  return null;
+}
+
 function payloadHasAdminRole(payload: JwtPayload | null): boolean {
+  if (resolvePortalRole(payload) !== null) return true;
+
   const requiredRoles = KEYCLOAK_ADMIN_ROLES.split(",")
     .map((role) => role.trim())
     .filter(Boolean);
@@ -221,14 +246,7 @@ function payloadHasAdminRole(payload: JwtPayload | null): boolean {
     return false;
   }
 
-  const realmRoles = Array.isArray(payload.realm_access?.roles)
-    ? (payload.realm_access?.roles ?? [])
-    : [];
-  const clientRoles = Array.isArray(payload.resource_access?.[KEYCLOAK_CLIENT_ID]?.roles)
-    ? (payload.resource_access?.[KEYCLOAK_CLIENT_ID]?.roles ?? [])
-    : [];
-
-  const roles = new Set<string>([...realmRoles, ...clientRoles]);
+  const roles = extractPayloadRoleSet(payload);
   return requiredRoles.some((role) => roles.has(role));
 }
 
@@ -239,11 +257,12 @@ export function hasRequiredAdminRole(token: string): boolean {
 export type VerifiedAdminIdentity = {
   sub: string;
   username: string;
+  role: "tms-admin" | "tms-manager";
 };
 
 /**
  * Cryptographically verifies the JWT against Keycloak JWKS (RS256 + issuer + exp)
- * and confirms required admin roles (AUTH-07).
+ * and confirms required admin/manager roles (AUTH-07).
  */
 export async function verifyAdminToken(
   token: string,
@@ -256,7 +275,8 @@ export async function verifyAdminToken(
       issuer,
       algorithms: ["RS256"],
     });
-    if (!payloadHasAdminRole(payload as unknown as JwtPayload)) {
+    const typedPayload = payload as unknown as JwtPayload;
+    if (!payloadHasAdminRole(typedPayload)) {
       return null;
     }
     const sub = typeof payload.sub === "string" ? payload.sub : "";
@@ -267,7 +287,8 @@ export async function verifyAdminToken(
       (typeof p.name === "string" && p.name) ||
       (typeof p.email === "string" && p.email) ||
       "admin";
-    return { sub, username };
+    const resolvedRole = resolvePortalRole(typedPayload) || "tms-manager";
+    return { sub, username, role: resolvedRole };
   } catch {
     return null;
   }

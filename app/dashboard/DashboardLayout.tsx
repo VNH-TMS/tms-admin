@@ -9,6 +9,8 @@ interface DashboardLayoutProps {
   children: ReactNode;
   activeTab?: AdminTabId;
   onSelectTab?: (tab: AdminTabId) => void;
+  currentRole?: "tms-admin" | "tms-manager";
+  userName?: string;
 }
 
 const NAV_ITEMS: Array<{ id: AdminTabId; label: string }> = [
@@ -22,26 +24,14 @@ export default function DashboardLayout({
   children,
   activeTab = "overview",
   onSelectTab,
+  currentRole = "tms-admin",
+  userName = "Admin",
 }: DashboardLayoutProps) {
   const [isLoggingOut, setIsLoggingOut] = useState(false);
-  const [userName, setUserName] = useState("Quản trị viên");
   const [healthOk, setHealthOk] = useState(true);
 
   useEffect(() => {
     let mounted = true;
-
-    void fetch("/api/auth/me", { cache: "no-store" })
-      .then(async (res) => {
-        if (!res.ok) return null;
-        return res.json() as Promise<{ id?: string; username?: string }>;
-      })
-      .then((data) => {
-        if (mounted && data?.username) {
-          setUserName(data.username);
-        }
-      })
-      .catch(() => {});
-
     void fetch("/api/health", { cache: "no-store" })
       .then((res) => {
         if (mounted) setHealthOk(res.ok);
@@ -49,7 +39,6 @@ export default function DashboardLayout({
       .catch(() => {
         if (mounted) setHealthOk(false);
       });
-
     return () => {
       mounted = false;
     };
@@ -70,6 +59,7 @@ export default function DashboardLayout({
   };
 
   const avatarInitial = (userName.trim().charAt(0) || "A").toUpperCase();
+  const roleBadgeText = currentRole === "tms-admin" ? "ADMIN" : "MANAGER";
 
   return (
     <div className={styles.wrapper}>
@@ -80,7 +70,16 @@ export default function DashboardLayout({
             <div className={styles.brand}>
               <div className={styles.logo}>VNH</div>
               <span className={styles.brandTitle}>VNH-TMS</span>
-              <span className={styles.adminBadge}>ADMIN</span>
+              <span
+                className={styles.adminBadge}
+                style={
+                  currentRole === "tms-manager"
+                    ? { background: "#0369A1", color: "#F0F9FF" }
+                    : undefined
+                }
+              >
+                {roleBadgeText}
+              </span>
             </div>
 
             <span className={styles.headerDivider} aria-hidden="true" />
@@ -147,11 +146,16 @@ export default function DashboardLayout({
 
             <ChatPanel userName={userName} />
 
-            <div className={styles.userPill} title={`Quản trị viên: ${userName}`}>
+            <div
+              className={styles.userPill}
+              title={`${roleBadgeText}: ${userName}`}
+            >
               <span className={styles.userAvatar} aria-hidden="true">
                 {avatarInitial}
               </span>
-              <span className={styles.userGreeting}>{userName}</span>
+              <span className={styles.userGreeting}>
+                {userName} · {currentRole === "tms-admin" ? "Admin" : "Manager"}
+              </span>
             </div>
 
             <button
@@ -186,7 +190,7 @@ export default function DashboardLayout({
       <header className={styles.mobileTopBar}>
         <div className={styles.mobileBrand}>
           <div className={styles.logo}>VNH</div>
-          <span className={styles.mobileTitle}>TMS Admin</span>
+          <span className={styles.mobileTitle}>TMS {roleBadgeText}</span>
         </div>
 
         <div className={styles.mobileActions}>

@@ -206,8 +206,9 @@ export default function Home() {
           </div>
 
           <div className={styles.policyNote}>
-            <strong>Chính sách cấp quyền:</strong> Chỉ tài khoản được gán vai trò{" "}
-            <code>tms-admin</code> trên Keycloak mới được phép truy cập cổng này.
+            <strong>Chính sách phân cấp quyền:</strong> Chỉ tài khoản cấp{" "}
+            <code>Admin</code> (quyền cao nhất) hoặc <code>Manager</code> trên Keycloak
+            mới được phép truy cập cổng điều hành này.
           </div>
         </div>
       </section>

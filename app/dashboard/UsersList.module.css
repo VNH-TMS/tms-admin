@@ -494,6 +494,12 @@
   border: 1px solid #1E293B;
 }
 
+.roleManager {
+  background: #F0F9FF;
+  color: #0369A1;
+  border: 1px solid #BAE6FD;
+}
+
 .roleOperator {
   background: #FFFBEB;
   color: #B45309;
