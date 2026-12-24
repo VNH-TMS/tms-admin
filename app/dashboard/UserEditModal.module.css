@@ -108,7 +108,9 @@
 }
 
 .formGroup input[type="text"],
-.formGroup input[type="email"] {
+.formGroup input[type="email"],
+.formGroup input[type="password"],
+.formGroup select {
   min-height: 40px;
   padding: 0.55rem 0.75rem;
   border: 1px solid #CBD5E1;
@@ -116,19 +118,29 @@
   font-size: 0.9rem;
   color: #0F172A;
   background: #FFFFFF;
+  font-family: inherit;
   transition: border-color 150ms ease, box-shadow 150ms ease;
 }
 
 .formGroup input[type="text"]::placeholder,
-.formGroup input[type="email"]::placeholder {
+.formGroup input[type="email"]::placeholder,
+.formGroup input[type="password"]::placeholder {
   color: #94A3B8;
 }
 
 .formGroup input[type="text"]:focus,
-.formGroup input[type="email"]:focus {
+.formGroup input[type="email"]:focus,
+.formGroup input[type="password"]:focus,
+.formGroup select:focus {
   outline: none;
   border-color: #0D9488;
   box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.14);
+}
+
+.fieldHint {
+  font-size: 0.76rem;
+  color: #64748B;
+  line-height: 1.4;
 }
 
 .statusToggleCard {

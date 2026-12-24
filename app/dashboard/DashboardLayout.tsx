@@ -2,13 +2,27 @@
 
 import { ReactNode, useEffect, useState } from "react";
 import { ChatPanel } from "@/app/components/ChatPanel";
+import type { AdminTabId } from "./OverviewPanel";
 import styles from "./DashboardLayout.module.css";
 
 interface DashboardLayoutProps {
   children: ReactNode;
+  activeTab?: AdminTabId;
+  onSelectTab?: (tab: AdminTabId) => void;
 }
 
-export default function DashboardLayout({ children }: DashboardLayoutProps) {
+const NAV_ITEMS: Array<{ id: AdminTabId; label: string }> = [
+  { id: "overview", label: "Tổng quan" },
+  { id: "users", label: "Tài khoản" },
+  { id: "groups", label: "Nhóm & Cứu hộ" },
+  { id: "audit", label: "Nhật ký" },
+];
+
+export default function DashboardLayout({
+  children,
+  activeTab = "overview",
+  onSelectTab,
+}: DashboardLayoutProps) {
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [userName, setUserName] = useState("Quản trị viên");
   const [healthOk, setHealthOk] = useState(true);
@@ -72,25 +86,20 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
             <span className={styles.headerDivider} aria-hidden="true" />
 
             <nav className={styles.navTabs} aria-label="Điều hướng quản trị">
-              <span className={`${styles.navTab} ${styles.navTabActive}`} aria-current="page">
-                <svg
-                  width="15"
-                  height="15"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-                  <circle cx="9" cy="7" r="4" />
-                  <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
-                  <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-                </svg>
-                <span>Người dùng &amp; Phân quyền</span>
-              </span>
+              {NAV_ITEMS.map((item) => {
+                const active = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => onSelectTab?.(item.id)}
+                    className={`${styles.navTab} ${active ? styles.navTabActive : ""}`}
+                    aria-current={active ? "page" : undefined}
+                  >
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
 
               <a
                 href="https://app.clound.io.vn/"
@@ -121,7 +130,11 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
           <div className={styles.desktopActions}>
             <div
               className={styles.healthPill}
-              title={healthOk ? "Dịch vụ Admin hoạt động bình thường" : "Kiểm tra kết nối dịch vụ"}
+              title={
+                healthOk
+                  ? "Dịch vụ Admin hoạt động bình thường"
+                  : "Kiểm tra kết nối dịch vụ"
+              }
             >
               <span
                 className={healthOk ? styles.healthDotOk : styles.healthDotWarn}
@@ -207,6 +220,23 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
           </button>
         </div>
       </header>
+
+      {/* Mobile Tab Bar */}
+      <nav className={styles.mobileNavStrip} aria-label="Điều hướng quản trị di động">
+        {NAV_ITEMS.map((item) => {
+          const active = activeTab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => onSelectTab?.(item.id)}
+              className={`${styles.navTab} ${active ? styles.navTabActive : ""}`}
+            >
+              {item.label}
+            </button>
+          );
+        })}
+      </nav>
 
       {/* Main Content */}
       <main className={styles.body}>

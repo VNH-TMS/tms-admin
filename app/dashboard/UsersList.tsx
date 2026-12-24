@@ -2,13 +2,18 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  createUser,
+  deleteUser,
   fetchUsers,
+  resetUserPassword,
+  updateUser,
   User,
   UserListResponse,
-  updateUser,
-  deleteUser,
+  UserRole,
 } from "@/lib/services/userService";
 import UserEditModal from "./UserEditModal";
+import UserCreateModal from "./UserCreateModal";
+import PasswordResetModal from "./PasswordResetModal";
 import DeleteConfirmDialog from "./DeleteConfirmDialog";
 import styles from "./UsersList.module.css";
 
@@ -56,7 +61,9 @@ export default function UsersList() {
   const [searchInput, setSearchInput] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [activeFilter, setActiveFilter] = useState<FilterChip>("all");
+  const [showCreateModal, setShowCreateModal] = useState(false);
   const [editingUser, setEditingUser] = useState<User | null>(null);
+  const [resettingUser, setResettingUser] = useState<User | null>(null);
   const [deletingUser, setDeletingUser] = useState<User | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
 
@@ -70,7 +77,7 @@ export default function UsersList() {
 
   useEffect(() => {
     if (!notice) return;
-    const timer = setTimeout(() => setNotice(null), 4000);
+    const timer = setTimeout(() => setNotice(null), 4500);
     return () => clearTimeout(timer);
   }, [notice]);
 
@@ -81,12 +88,16 @@ export default function UsersList() {
       const response: UserListResponse = await fetchUsers(
         page,
         limit,
-        debouncedSearch || undefined
+        debouncedSearch || undefined,
       );
       setUsers(response.data);
       setTotal(response.total);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Không thể tải danh sách người dùng");
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Không thể tải danh sách người dùng",
+      );
       setUsers([]);
     } finally {
       setLoading(false);
@@ -120,23 +131,69 @@ export default function UsersList() {
     const activeCount = users.filter((u) => u.is_active).length;
     const inactiveCount = users.length - activeCount;
     const privilegedCount = users.filter(
-      (u) => u.keycloak_role === "tms-admin" || u.keycloak_role === "tms-operator"
+      (u) =>
+        u.keycloak_role === "tms-admin" || u.keycloak_role === "tms-operator",
     ).length;
     return { activeCount, inactiveCount, privilegedCount };
   }, [users]);
 
   const totalPages = Math.max(1, Math.ceil(total / limit));
 
+  const handleCreateUser = async (payload: {
+    username: string;
+    email: string;
+    firstName?: string;
+    lastName?: string;
+    password: string;
+    temporaryPassword: boolean;
+    role: UserRole;
+  }) => {
+    try {
+      setActionLoading(true);
+      const created = await createUser(payload);
+      setShowCreateModal(false);
+      setNotice(
+        `Đã khởi tạo tài khoản "@${created.username || payload.username}" thành công.`,
+      );
+      await loadUsers();
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
   const handleSaveUser = async (
     userId: string,
-    data: { firstName?: string; lastName?: string; email?: string; enabled?: boolean }
+    data: {
+      firstName?: string;
+      lastName?: string;
+      email?: string;
+      enabled?: boolean;
+      role?: UserRole;
+    },
   ) => {
     try {
       setActionLoading(true);
       const updatedUser = await updateUser(userId, data);
       setUsers((prev) => prev.map((u) => (u.id === userId ? updatedUser : u)));
       setEditingUser(null);
-      setNotice(`Đã cập nhật thông tin tài khoản "${updatedUser.full_name}".`);
+      setNotice(`Đã cập nhật tài khoản "${updatedUser.full_name}".`);
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleResetPassword = async (
+    userId: string,
+    payload: { newPassword: string; temporary: boolean },
+  ) => {
+    const target = resettingUser;
+    try {
+      setActionLoading(true);
+      await resetUserPassword(userId, payload);
+      setResettingUser(null);
+      setNotice(
+        `Đã đặt lại mật khẩu cho "${target?.full_name || "người dùng"}".`,
+      );
     } finally {
       setActionLoading(false);
     }
@@ -147,6 +204,7 @@ export default function UsersList() {
     const targetName = deletingUser.full_name;
     try {
       setActionLoading(true);
+      setError(null);
       await deleteUser(deletingUser.id);
       setUsers((prev) => prev.filter((u) => u.id !== deletingUser.id));
       setTotal((prev) => Math.max(0, prev - 1));
@@ -156,6 +214,11 @@ export default function UsersList() {
       if (users.length === 1 && page > 1) {
         setPage(page - 1);
       }
+    } catch (err) {
+      setDeletingUser(null);
+      setError(
+        err instanceof Error ? err.message : "Không thể xóa tài khoản",
+      );
     } finally {
       setActionLoading(false);
     }
@@ -174,10 +237,10 @@ export default function UsersList() {
       <div className={styles.pageHeader}>
         <div>
           <p className={styles.pageEyebrow}>ĐỊNH DANH &amp; TRUY CẬP KEYCLOAK</p>
-          <h1 className={styles.pageTitle}>Quản lý người dùng hệ thống</h1>
+          <h1 className={styles.pageTitle}>Quản lý người dùng &amp; Phân quyền</h1>
           <p className={styles.pageSubtitle}>
-            Giám sát danh sách nhân sự, trạng thái kích hoạt SSO và phân quyền vai trò trên toàn nền
-            tảng VNH-TMS.
+            Tạo tài khoản nhân sự mới, cấp quyền Quản trị / Điều hành, đặt lại mật khẩu và kiểm soát
+            trạng thái đăng nhập SSO.
           </p>
         </div>
 
@@ -205,6 +268,26 @@ export default function UsersList() {
               <path d="M21 3v5h-5" />
             </svg>
             <span>{loading ? "Đang đồng bộ…" : "Làm mới"}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowCreateModal(true)}
+            className={styles.primaryBtn}
+          >
+            <svg
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.4"
+              strokeLinecap="round"
+              aria-hidden="true"
+            >
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+            <span>Tạo tài khoản</span>
           </button>
         </div>
       </div>
@@ -251,7 +334,7 @@ export default function UsersList() {
             </span>
           </div>
           <strong className={styles.kpiValue}>{stats.privilegedCount}</strong>
-          <p className={styles.kpiMeta}>Vai trò Admin / Operator</p>
+          <p className={styles.kpiMeta}>Vai trò Admin / Điều hành</p>
         </article>
 
         <article className={styles.kpiCard}>
@@ -290,7 +373,7 @@ export default function UsersList() {
       {error && (
         <div className={styles.errorBanner} role="alert">
           <div>
-            <strong>Lỗi truy vấn:</strong> {error}
+            <strong>Thông báo lỗi:</strong> {error}
           </div>
           <button type="button" onClick={() => void loadUsers()} className={styles.retryBtn}>
             Thử lại
@@ -468,12 +551,12 @@ export default function UsersList() {
                             className={styles.actionBtn}
                             onClick={() => setEditingUser(user)}
                             disabled={actionLoading}
-                            title={`Chỉnh sửa ${user.full_name}`}
-                            aria-label={`Chỉnh sửa tài khoản ${user.full_name}`}
+                            title={`Sửa & Phân quyền ${user.full_name}`}
+                            aria-label={`Sửa và phân quyền tài khoản ${user.full_name}`}
                           >
                             <svg
-                              width="16"
-                              height="16"
+                              width="15"
+                              height="15"
                               viewBox="0 0 24 24"
                               fill="none"
                               stroke="currentColor"
@@ -485,7 +568,31 @@ export default function UsersList() {
                               <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
                               <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
                             </svg>
-                            <span className={styles.actionLabel}>Sửa</span>
+                            <span className={styles.actionLabel}>Sửa / Quyền</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            className={styles.actionBtn}
+                            onClick={() => setResettingUser(user)}
+                            disabled={actionLoading}
+                            title={`Đặt lại mật khẩu cho ${user.full_name}`}
+                            aria-label={`Đặt lại mật khẩu cho ${user.full_name}`}
+                          >
+                            <svg
+                              width="15"
+                              height="15"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              aria-hidden="true"
+                            >
+                              <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4" />
+                            </svg>
+                            <span className={styles.actionLabel}>Mật khẩu</span>
                           </button>
 
                           <button
@@ -497,8 +604,8 @@ export default function UsersList() {
                             aria-label={`Xóa tài khoản ${user.full_name}`}
                           >
                             <svg
-                              width="16"
-                              height="16"
+                              width="15"
+                              height="15"
                               viewBox="0 0 24 24"
                               fill="none"
                               stroke="currentColor"
@@ -573,11 +680,24 @@ export default function UsersList() {
         </div>
       )}
 
+      <UserCreateModal
+        isOpen={showCreateModal}
+        onClose={() => setShowCreateModal(false)}
+        onCreate={handleCreateUser}
+      />
+
       <UserEditModal
         user={editingUser}
         isOpen={!!editingUser}
         onClose={() => setEditingUser(null)}
         onSave={handleSaveUser}
+      />
+
+      <PasswordResetModal
+        user={resettingUser}
+        isOpen={!!resettingUser}
+        onClose={() => setResettingUser(null)}
+        onReset={handleResetPassword}
       />
 
       <DeleteConfirmDialog

@@ -4,7 +4,8 @@ const KEYCLOAK_URL = process.env.NEXT_PUBLIC_KEYCLOAK_URL || "https://auth.cloun
 const KEYCLOAK_REALM = process.env.NEXT_PUBLIC_KEYCLOAK_REALM || "tms";
 const KEYCLOAK_CLIENT_ID = process.env.NEXT_PUBLIC_KEYCLOAK_CLIENT_ID || "tms-admin";
 const KEYCLOAK_CLIENT_SECRET = process.env.KEYCLOAK_CLIENT_SECRET || "";
-const KEYCLOAK_ADMIN_ROLES = process.env.KEYCLOAK_ADMIN_ROLES || "tms-admin";
+const KEYCLOAK_ADMIN_ROLES =
+  process.env.KEYCLOAK_ADMIN_ROLES || "tms-admin,tms admin,admin";
 
 let jwksCache: ReturnType<typeof createRemoteJWKSet> | null = null;
 function getKeycloakJwks() {

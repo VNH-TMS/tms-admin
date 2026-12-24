@@ -256,6 +256,10 @@
   display: none;
 }
 
+.mobileNavStrip {
+  display: none;
+}
+
 .body {
   flex: 1;
   width: 100%;
@@ -285,6 +289,16 @@
     background: #FFFFFF;
     border-bottom: 1px solid #E2E8F0;
     flex-shrink: 0;
+  }
+
+  .mobileNavStrip {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.5rem 1rem;
+    background: #FFFFFF;
+    border-bottom: 1px solid #E2E8F0;
+    overflow-x: auto;
   }
 
   .mobileBrand {
