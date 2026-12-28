@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   description:
     "Trung tâm quản trị người dùng, định danh SSO Keycloak và giám sát cộng tác nền tảng VNH-TMS",
   icons: {
-    icon: "/icons/icon-192.png",
+    icon: "/logo.svg",
     apple: "/icons/apple-touch-icon.png",
   },
 };

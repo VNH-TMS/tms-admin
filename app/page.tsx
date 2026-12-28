@@ -219,9 +219,9 @@ export default function Home() {
           <div className={styles.brandRow}>
             <div className={styles.brandMark}>
               <img
-                src="/logo.png"
+                src="/logo.svg"
                 alt="VNH-TMS"
-                style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+                style={{ width: "100%", height: "100%", objectFit: "contain", display: "block" }}
               />
             </div>
             <span className={styles.brandName}>VNH-TMS</span>
