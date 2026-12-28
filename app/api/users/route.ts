@@ -378,7 +378,7 @@ export async function POST(request: NextRequest) {
         ? body.role
         : "tms-user";
 
-    // Hierarchy check: Manager can only create Nhân sự or Điều hành
+    // Hierarchy check: Manager can only create Staff or Operations accounts
     if (
       identity.role === "tms-manager" &&
       (role === "tms-admin" || role === "tms-manager")
@@ -511,7 +511,7 @@ export async function POST(request: NextRequest) {
 /**
  * Update user information, active state & role with strict hierarchy enforcement:
  * - Admin (highest): manages everyone below; NEVER allowed to disable or demote self.
- * - Manager: manages lower roles (Điều hành / Nhân sự) profile & roles; NEVER allowed to toggle enabled (lock/unlock) or touch Admin / Manager accounts.
+ * - Manager: manages lower roles (Operations / Staff) profile & roles; NEVER allowed to toggle enabled (lock/unlock) or touch Admin / Manager accounts.
  */
 export async function PUT(request: NextRequest) {
   const identity = await getVerifiedAdminUser(request);
