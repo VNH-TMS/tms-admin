@@ -7,6 +7,10 @@ export const metadata: Metadata = {
   title: "VNH-TMS Admin | Cổng Quản trị Hệ thống",
   description:
     "Trung tâm quản trị người dùng, định danh SSO Keycloak và giám sát cộng tác nền tảng VNH-TMS",
+  icons: {
+    icon: "/icons/icon-192.png",
+    apple: "/icons/apple-touch-icon.png",
+  },
 };
 
 const themeInitScript = `
@@ -28,6 +32,8 @@ export default function RootLayout({
   return (
     <html lang="vi" suppressHydrationWarning>
       <head>
+        <meta name="theme-color" content="#4F46E5" />
+        <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
       <body>
