@@ -11,14 +11,7 @@ Enterprise administration console for **VNH-TMS**, providing centralized user ma
 
 ## Architecture
 
-```mermaid
-flowchart LR
-    A["Administrator"] --> AD["tms-admin (:3002)\nNext.js 14 App Router"]
-    AD -->|"OIDC / Admin API"| KC["Keycloak 26.6"]
-    AD -->|"x-internal-secret"| GR["tms-group (:3020)"]
-    AD -->|"x-internal-secret"| TA["tms-task (:3010)"]
-    AD -->|"x-internal-secret"| NO["tms-notification (:3040)"]
-```
+![tms-admin Animated Architecture Flow](./docs/architecture-flow.svg)
 
 ## Modules
 
